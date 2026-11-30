@@ -117,9 +117,10 @@ El backend ya tiene una base para sincronización por lotes. Siguiente paso reco
 
 ## Estado de implementación (2026-11-30)
 
-- Se trabaja sin commit en `Sprint9_Alejandro_Offline`, creada desde `Sprint10_Alejandro`; no se modificó la rama `Sprint9_Alejandro` existente.
+- Se trabajó en `Sprint9_Alejandro_Offline`, creada desde `Sprint10_Alejandro`, sin modificar la rama `Sprint9_Alejandro` existente. La implementación se envió a revisión mediante PR #55 hacia `Sprint10`.
 - El alcance aprobado es MVP sin fotografías offline ni primer inicio de sesión offline. IndexedDB usa almacenes nuevos particionados por ID de usuario; los almacenes antiguos sin ámbito se conservan pero no se consultan.
 - La sesión local limitada se habilita solo después de una autenticación/validación online, por 12 horas sin «Recordarme» o 7 días con «Recordarme». Se informa que el servidor no la validó durante la desconexión. Cerrar sesión quita el acceso, pero conserva la cola local y advierte solo los pendientes de esa cuenta.
 - Se integraron lectura local de dashboard, parcelas, cultivos/detalle y altas/ediciones/borrados de parcelas y cultivos, además de altas de avances. Sync usa lotes de máximo 100, presenta resultados y respeta las preferencias/limitación de reintentos automáticos.
 - No se guardan fotografías offline. Actividades solo admiten alta; la API no contempla edición/eliminación de avances en el lote.
-- Validación pendiente: ejecutar pruebas en navegador a 390 px/1440 px, probar IndexedDB y ciclo offline/reconexión con la API desplegada, revisar escenarios de conflicto/resultado incierto y confirmar contrato desplegado. `npm run build` y `node --test` son las validaciones locales.
+- Validación realizada: `npm run build`, `node --test` (35/35), revisión de landing/login/registro a 390 px y landing a 1440 px; las lecturas offline del dashboard, lista/detalle de cultivos, aviso de sesión y alta local/cola se comprobaron en navegador. El registro temporal fue eliminado de producción.
+- Validación pendiente: probar la sincronización integral de lotes con la API desplegada, escenarios de conflicto/resultado incierto y confirmar el contrato desplegado. La vista local de desarrollo no activa el service worker; el prompt de instalación nativo depende del navegador y solo se verificó el fallback informativo.
