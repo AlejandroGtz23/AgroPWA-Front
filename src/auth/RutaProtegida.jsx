@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet } from 'react-router-dom'
 import { solicitarAutenticada } from './autenticacion'
-import { esCambioSesion, obtenerSesion } from './sesion'
+import { esCambioSesion, obtenerSesion, tieneAccesoOffline, registrarValidacionOffline } from './sesion'
 import AlertMessage from '../components/ui/AlertMessage'
 import BaseButton from '../components/ui/BaseButton'
 
@@ -11,12 +11,15 @@ export default function RutaProtegida() {
 
   useEffect(() => {
     let activo = true
-    if (!obtenerSesion()) { setEstado('sin-sesion'); return undefined }
+    const sesion = obtenerSesion()
+    if (!sesion) { setEstado('sin-sesion'); return undefined }
+    if (!navigator.onLine) { setEstado(tieneAccesoOffline(sesion) ? 'offline' : 'sin-sesion'); return undefined }
     setEstado('comprobando')
     solicitarAutenticada('/api/auth/yo').then(() => {
+      registrarValidacionOffline()
       if (activo) setEstado('valida')
     }).catch((error) => {
-      if (activo) setEstado(error.status === 401 || !obtenerSesion() ? 'sin-sesion' : 'sin-conexion')
+      if (activo) setEstado(error.status === 401 || !tieneAccesoOffline() ? 'sin-sesion' : 'offline')
     })
     return () => { activo = false }
   }, [intento])
@@ -31,6 +34,7 @@ export default function RutaProtegida() {
 
   if (estado === 'sin-sesion') return <Navigate to="/login" replace state={{ mensaje: 'Inicia sesión para acceder a tu cuenta.' }} />
   if (estado === 'comprobando') return <main className="page-shell">Comprobando sesión…</main>
-  if (estado === 'sin-conexion') return <main className="page-shell stack"><AlertMessage title="No se pudo verificar la sesión" tone="warning">Comprueba tu conexión y vuelve a intentarlo. El acceso a datos sin conexión aún no está disponible.</AlertMessage><div><BaseButton onClick={() => setIntento((value) => value + 1)}>Reintentar</BaseButton> <Link to="/login">Volver al inicio de sesión</Link></div></main>
+  if (estado === 'sin-conexion') return <main className="page-shell stack"><AlertMessage title="No se pudo verificar la sesión" tone="warning">Comprueba tu conexión y vuelve a intentarlo.</AlertMessage><div><BaseButton onClick={() => setIntento((value) => value + 1)}>Reintentar</BaseButton> <Link to="/login">Volver al inicio de sesión</Link></div></main>
+  if (estado === 'offline') return <><main className="offline-session-note" role="status">Acceso local limitado · sesión no validada por el servidor</main><Outlet /></>
   return <Outlet />
 }

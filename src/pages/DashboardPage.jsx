@@ -7,6 +7,7 @@ import BaseButton from '../components/ui/BaseButton'
 import BaseCard from '../components/ui/BaseCard'
 import StatusTag from '../components/ui/StatusTag'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { obtenerResumenOffline, guardarResumenOffline } from '../storage/offlineData'
 
 export default function DashboardPage() {
   const online = useOnlineStatus()
@@ -18,10 +19,15 @@ export default function DashboardPage() {
     try {
       const datos = await obtenerResumenDashboard({ signal })
       if (signal?.aborted) return
+      void guardarResumenOffline(obtenerSesion()?.usuario?.id, datos).catch(() => {})
       setResumen(datos)
       setEstado('listo')
     } catch {
-      if (!signal?.aborted) setEstado('error')
+      if (!signal?.aborted) {
+        const cache = await obtenerResumenOffline(obtenerSesion()?.usuario?.id).catch(() => null)
+        if (cache) { setResumen(cache); setEstado('listo') }
+        else setEstado('error')
+      }
     }
   }, [])
 
@@ -41,7 +47,7 @@ export default function DashboardPage() {
       <StatusTag tone={online ? 'success' : 'warning'}>{online ? 'En línea' : 'Sin conexión'}</StatusTag>
     </div>
     {estado === 'cargando' && <p role="status">Cargando resumen…</p>}
-    {estado === 'error' && <AlertMessage title="No se pudo cargar tu resumen" tone="warning">Verifica la conexión e inténtalo de nuevo. El dashboard sin conexión aún no está disponible. <BaseButton variant="secondary" onClick={() => cargar()}>Reintentar</BaseButton></AlertMessage>}
+    {estado === 'error' && <AlertMessage title="No se pudo cargar tu resumen" tone="warning">Verifica la conexión e inténtalo de nuevo. <BaseButton variant="secondary" onClick={() => cargar()}>Reintentar</BaseButton></AlertMessage>}
     {estado === 'listo' && <>
       <section className="stats-grid" aria-label="Resumen">
         <BaseCard className="stat"><span>Cultivos activos</span><strong>{resumen.cultivosActivos}</strong></BaseCard>
