@@ -11,6 +11,9 @@ import SelectorFotoPortada from '../components/cultivos/SelectorFotoPortada'
 import { comprimirFotografia } from '../components/cultivos/comprimirFotografia'
 import { fechaActualMexico, validarCultivo } from '../components/cultivos/reglasCultivo'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { obtenerSesion } from '../auth/sesion'
+import { STORE_NAMES } from '../storage/agroDb'
+import { cachearCultivos, cachearParcelas, guardarCambioOffline, guardarCatalogoOffline, obtenerCatalogoOffline, listarParcelasOffline } from '../storage/offlineData'
 
 const inicial = { nombre: '', idTipoCultivo: '', variedad: '', fechaSiembra: '', idParcela: '', observaciones: '' }
 
@@ -40,8 +43,21 @@ export default function CropFormPage() {
         if (controller.signal.aborted) return
         setTipos(listaTipos)
         setParcelas(listaParcelas)
+        const userId = obtenerSesion()?.usuario?.id
+        void guardarCatalogoOffline(userId, 'tipos-cultivo', listaTipos)
+        void cachearParcelas(userId, listaParcelas)
       })
-      .catch(() => { if (!controller.signal.aborted) setMensaje('No se pudieron cargar los catálogos. Verifica tu conexión e intenta de nuevo.') })
+      .catch(async () => {
+        if (controller.signal.aborted) return
+        const userId = obtenerSesion()?.usuario?.id
+        const [cachedTypes, cachedParcels] = await Promise.all([
+          obtenerCatalogoOffline(userId, 'tipos-cultivo').catch(() => null),
+          listarParcelasOffline(userId).catch(() => []),
+        ])
+        setTipos(cachedTypes || [])
+        setParcelas(cachedParcels)
+        if (!cachedTypes || !cachedParcels.length) setMensaje('No hay catálogos guardados en este dispositivo. Conéctate para cargar tipos de cultivo y parcelas.')
+      })
       .finally(() => { if (!controller.signal.aborted) setCargandoCatalogos(false) })
     return () => controller.abort()
   }, [])
@@ -77,11 +93,11 @@ export default function CropFormPage() {
     const validacion = validarCultivo(form, hoy)
     setErrors(validacion)
     if (Object.keys(validacion).length || guardando) return
-    if (!online) { setMensaje('No hay conexión. El guardado sin conexión aún no está disponible para cultivos.'); return }
     setGuardando(true)
     setMensaje('')
     const identificadorLocal = idLocal || crypto.randomUUID()
     setIdLocal(identificadorLocal)
+    const parcel = parcelas.find((item) => String(item.id) === form.idParcela)
     const payload = {
       idLocal: identificadorLocal,
       nombre: form.nombre.trim(),
@@ -91,8 +107,45 @@ export default function CropFormPage() {
       idParcela: Number(form.idParcela),
       observaciones: form.observaciones.trim() || null,
     }
+    if (!online) {
+      try {
+        const userId = obtenerSesion()?.usuario?.id
+        const tipo = tipos.find((item) => String(item.id) === form.idTipoCultivo)
+        const localRecord = {
+          id: identificadorLocal,
+          idLocal: identificadorLocal,
+          localId: identificadorLocal,
+          nombre: payload.nombre,
+          idTipoCultivo: payload.idTipoCultivo,
+          tipo: tipo?.nombre || 'Tipo pendiente',
+          idLocalParcela: parcel?.localId || parcel?.idLocal || null,
+          idParcela: parcel?.id || null,
+          parcela: parcel?.nombre || 'Parcela',
+          superficieHa: parcel?.superficieHa || 0,
+          fechaSiembra: payload.fechaSiembra,
+          fechaCosecha: null,
+          observaciones: payload.observaciones,
+          estado: 'Activo',
+          estadoSincronizacion: 'Pendiente',
+          syncStatus: 'pendiente',
+          portadaUrl: null,
+          diasCultivo: 0,
+        }
+        await guardarCambioOffline(userId, STORE_NAMES.userCrops, localRecord, {
+          entityType: 'cultivo',
+          operation: 'crear',
+          data: { ...payload, idLocalParcela: localRecord.idLocalParcela },
+        })
+        setResultado(localRecord)
+        setMensaje('')
+      } catch (error) {
+        setMensaje(error.message || 'No se pudo guardar el cultivo en este dispositivo.')
+      } finally { setGuardando(false) }
+      return
+    }
     try {
       const creado = await registrarCultivo(payload)
+      void cachearCultivos(obtenerSesion()?.usuario?.id, [creado])
       setResultado(creado)
       setResultadoIncierto(false)
       if (portadaArchivo) await subirPortada(creado)
@@ -114,7 +167,7 @@ export default function CropFormPage() {
   }
 
   if (resultado) return <div className="page-shell stack">
-    <BaseCard className="crop-result"><span className="crop-result__check" aria-hidden="true">✓</span><span className="eyebrow">P08-A · Resultado</span><h1>¡Cultivo guardado!</h1><p>Tu registro se guardó en línea correctamente.</p>
+      <BaseCard className="crop-result"><span className="crop-result__check" aria-hidden="true">✓</span><span className="eyebrow">P08-A · Resultado</span><h1>¡Cultivo guardado!</h1><p>{resultado.syncStatus === 'pendiente' ? 'Se guardó en este dispositivo y se sincronizará cuando recuperes la conexión.' : 'Tu registro se guardó en línea correctamente.'}</p>
       {subiendoPortada && <p role="status">Subiendo foto de portada…</p>}
       {portadaError && <AlertMessage title="Foto de portada pendiente" tone="warning">{portadaError}</AlertMessage>}
       {portadaArchivo && !subiendoPortada && <BaseButton variant="secondary" onClick={() => subirPortada(resultado)}>Reintentar foto de portada</BaseButton>}
@@ -130,7 +183,7 @@ export default function CropFormPage() {
     <div className="crop-form-heading"><Link to="/app/cultivos" aria-label="Volver a mis cultivos">←</Link><div><span className="eyebrow">P06 · Nuevo cultivo</span><h1>Nuevo cultivo</h1></div></div>
     <p className="muted">Completa la información de tu cultivo. Los campos con * son obligatorios.</p>
     {mensaje && <AlertMessage title="Cultivo" tone="warning">{mensaje}</AlertMessage>}
-    {!online && <AlertMessage title="Sin conexión" tone="warning">No se guardará el cultivo en este dispositivo. El uso offline requiere acordar el aislamiento de datos por usuario.</AlertMessage>}
+      {!online && <AlertMessage title="Sin conexión" tone="warning">Puedes guardar el cultivo en este dispositivo. Se enviará al servidor cuando se restablezca la conexión.</AlertMessage>}
     <BaseCard><form className="form-grid crop-form" onSubmit={guardar} noValidate>
       <h2>Datos del cultivo</h2>
       <BaseField id="cultivo-nombre" name="nombre" label="Nombre del cultivo *" placeholder="Ej. Maíz criollo" value={form.nombre} onChange={cambiar} error={errors.nombre} maxLength={80} required disabled={resultadoIncierto || guardando} />
@@ -144,7 +197,7 @@ export default function CropFormPage() {
       {parcelaSeleccionada && <div className="crop-parcel-summary"><span>Superficie</span><strong>{parcelaSeleccionada.superficieHa} ha</strong>{parcelaSeleccionada.ubicacionReferencia && <><span>Ubicación</span><strong>{parcelaSeleccionada.ubicacionReferencia}</strong></>}</div>}
       <div className="base-field"><label htmlFor="cultivo-observaciones">Observaciones</label><textarea id="cultivo-observaciones" name="observaciones" value={form.observaciones} onChange={cambiar} maxLength={300} disabled={resultadoIncierto || guardando} aria-invalid={errors.observaciones ? true : undefined} aria-describedby="cultivo-observaciones-ayuda" placeholder="Información adicional" />{errors.observaciones && <small role="alert">{errors.observaciones}</small>}<small id="cultivo-observaciones-ayuda" className="muted">{form.observaciones.length} / 300 caracteres</small></div>
        <SelectorFotoPortada archivo={portadaArchivo} onChange={(archivo) => { setPortadaArchivo(archivo); setPortadaIdLocal(null) }} disabled={resultadoIncierto || guardando || !online} />
-      <AlertMessage title="Guardado en línea" tone="info">La captura y consulta sin conexión quedan pendientes hasta acordar el aislamiento por usuario y la cola de sincronización.</AlertMessage>
+       {!online && <AlertMessage title="Guardado local" tone="info">Los cambios locales se sincronizarán automáticamente cuando vuelva la conexión.</AlertMessage>}
       <div className="form-actions"><BaseButton variant="secondary" disabled={guardando} onClick={() => navigate('/app/cultivos')}>Cancelar</BaseButton><BaseButton type="submit" disabled={guardando || cargandoCatalogos}>{guardando ? 'Guardando…' : resultadoIncierto ? 'Reintentar guardado' : 'Guardar cultivo'}</BaseButton></div>
     </form></BaseCard>
   </div>

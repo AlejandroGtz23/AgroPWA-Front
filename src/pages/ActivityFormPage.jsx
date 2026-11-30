@@ -10,6 +10,9 @@ import { esTipoActividad, validarActividad } from '../components/cultivos/reglas
 import { calcularTotalPaginas, TAMANO_PAGINA_CULTIVOS } from '../components/cultivos/paginacion'
 import { fechaActualMexico } from '../components/cultivos/reglasCultivo'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { obtenerSesion } from '../auth/sesion'
+import { STORE_NAMES } from '../storage/agroDb'
+import { cachearDetalleCultivo, guardarCambioOffline, obtenerCatalogoOffline, obtenerDetalleCultivoOffline, guardarCatalogoOffline } from '../storage/offlineData'
 
 const formularioInicial = (fecha) => ({
   idTipoActividad: '',
@@ -71,14 +74,28 @@ export default function ActivityFormPage() {
       if (controller.signal.aborted) return
       const cultivoActual = detalle.cultivo
       setTipos(Array.isArray(listaTipos) ? listaTipos : [])
+      void guardarCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-actividad', listaTipos)
+      void cachearDetalleCultivo(obtenerSesion()?.usuario?.id, detalle)
       setCultivo(cultivoActual)
       setEstado(estaActivo(cultivoActual) ? 'listo' : 'inactivo')
     }).catch((error) => {
       if (!controller.signal.aborted) {
-        setMensaje(error.status === 404
-          ? 'No encontramos el cultivo para registrar el avance.'
-          : 'No se pudieron cargar el cultivo y los tipos de actividad. Verifica tu conexión e intenta de nuevo.')
-        setEstado('error')
+        Promise.all([
+          obtenerCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-actividad'),
+          obtenerDetalleCultivoOffline(obtenerSesion()?.usuario?.id, cropId),
+        ]).then(([cachedTypes, cachedDetail]) => {
+          if (controller.signal.aborted) return
+          if (cachedTypes && cachedDetail) {
+            setTipos(cachedTypes)
+            setCultivo(cachedDetail.cultivo)
+            setEstado(estaActivo(cachedDetail.cultivo) ? 'listo' : 'inactivo')
+          } else {
+            setMensaje(error.status === 404
+              ? 'No encontramos el cultivo para registrar el avance.'
+              : 'No hay una copia local del cultivo y sus tipos de actividad. Conéctate para cargarlos.')
+            setEstado('error')
+          }
+        }).catch(() => setEstado('error'))
       }
     })
     return () => controller.abort()
@@ -139,10 +156,6 @@ export default function ActivityFormPage() {
     setErrores(validacion)
     setMensaje('')
     if (Object.keys(validacion).length || guardando) return
-    if (!online) {
-      setMensaje('No hay conexión. El guardado offline de avances no está habilitado hasta acordar el aislamiento de datos por usuario.')
-      return
-    }
 
     setGuardando(true)
     const identificadorLocal = idLocal || crypto.randomUUID()
@@ -161,7 +174,40 @@ export default function ActivityFormPage() {
     }
 
     try {
+      if (!online) {
+        const userId = obtenerSesion()?.usuario?.id
+        const record = {
+          id: identificadorLocal,
+          idLocal: identificadorLocal,
+          localId: identificadorLocal,
+          cultivoId: String(cultivo.id),
+          idLocalCultivo: cultivo.localId || cultivo.idLocal || null,
+          idTipoActividad: payload.idTipoActividad,
+          tipo: tipoSeleccionado?.nombre || '',
+          fechaActividad,
+          descripcion: payload.descripcion,
+          duracionMin: payload.duracionMin,
+          metodoRiego: payload.metodoRiego,
+          producto: payload.producto,
+          cantidad: payload.cantidad,
+          unidad: payload.unidad,
+          fotos: 0,
+          syncStatus: 'pendiente',
+        }
+        await guardarCambioOffline(userId, STORE_NAMES.userActivities, record, {
+          entityType: 'avance',
+          operation: 'crear',
+          data: {
+            ...payload,
+            idCultivo: Number.isFinite(Number(cultivo.id)) ? Number(cultivo.id) : null,
+            idLocalCultivo: record.idLocalCultivo,
+          },
+        })
+        navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: 'Avance guardado en este dispositivo; se sincronizará al recuperar la conexión.' } })
+        return
+      }
       await registrarAvance(cropId, payload)
+      void cachearDetalleCultivo(obtenerSesion()?.usuario?.id, { cultivo, avances: [] })
       navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: 'Avance guardado correctamente.' } })
     } catch (error) {
       const erroresApi = normalizarErroresApi(error.errors)
@@ -184,7 +230,7 @@ export default function ActivityFormPage() {
     <div className="crop-form-heading"><Link to={`/app/cultivos/${cropId}`} aria-label="Volver al detalle del cultivo">←</Link><div><span className="eyebrow">P09 · Registrar avance</span><h1>Registrar actividad</h1></div></div>
     {mensaje && <AlertMessage title={estado === 'error' ? 'No se pudo preparar el formulario' : 'No se guardó el avance'} tone="warning">{mensaje}</AlertMessage>}
     {estado === 'inactivo' && <AlertMessage title="Cultivo no activo" tone="warning">Solo se pueden registrar avances en cultivos activos.</AlertMessage>}
-    {!online && estado === 'listo' && <AlertMessage title="Sin conexión" tone="warning">El avance no se guardará en este dispositivo. El uso offline requiere acordar el aislamiento de datos por usuario.</AlertMessage>}
+    {!online && estado === 'listo' && <AlertMessage title="Sin conexión" tone="warning">El avance se guardará en este dispositivo y se sincronizará cuando vuelva la conexión. Las fotografías no están disponibles sin conexión.</AlertMessage>}
     <BaseCard>
       <form className="form-grid activity-form" onSubmit={guardar} noValidate>
         <p className="muted">Los campos con * son obligatorios.</p>
@@ -243,7 +289,7 @@ export default function ActivityFormPage() {
         {estado === 'error' && <BaseButton variant="secondary" type="button" onClick={() => window.location.reload()}>Volver a intentar</BaseButton>}
         <div className="form-actions">
           <BaseButton variant="secondary" type="button" disabled={guardando} onClick={() => navigate(`/app/cultivos/${cropId}`)}>Cancelar</BaseButton>
-          <BaseButton type="submit" disabled={estado !== 'listo' || guardando || !online}>{guardando ? 'Guardando…' : 'Guardar avance'}</BaseButton>
+          <BaseButton type="submit" disabled={estado !== 'listo' || guardando}>{guardando ? 'Guardando…' : 'Guardar avance'}</BaseButton>
         </div>
       </form>
     </BaseCard>

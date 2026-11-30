@@ -17,11 +17,30 @@ export function esRecordada() {
 
 export function guardarSesion(sesion, recordarme = false) {
   if (!sesion?.accessToken || !sesion?.refreshToken || !sesion?.usuario?.id || !sesion?.expiraUtc) throw new Error('La respuesta de sesión no es válida.')
+  const accesoOfflineHasta = new Date(Date.now() + (recordarme ? 7 : 0.5) * 24 * 60 * 60 * 1000).toISOString()
+  const sesionConAccesoOffline = { ...sesion, accesoOfflineHasta }
   const destino = recordarme ? localStorage : sessionStorage
   const anterior = recordarme ? sessionStorage : localStorage
-  destino.setItem(SESSION_KEY, JSON.stringify(sesion))
+  destino.setItem(SESSION_KEY, JSON.stringify(sesionConAccesoOffline))
   anterior.removeItem(SESSION_KEY)
   window.dispatchEvent(new Event('agro-sesion'))
+}
+
+export function tieneAccesoOffline(sesion = obtenerSesion()) {
+  const vence = Date.parse(sesion?.accesoOfflineHasta || '')
+  return Boolean(sesion?.usuario?.id && Number.isFinite(vence) && vence > Date.now())
+}
+
+export function registrarValidacionOffline() {
+  const sesion = obtenerSesion()
+  if (!sesion) return
+  const recordarme = esRecordada()
+  const renovada = {
+    ...sesion,
+    accesoOfflineHasta: new Date(Date.now() + (recordarme ? 7 : 0.5) * 24 * 60 * 60 * 1000).toISOString(),
+  }
+  const storage = recordarme ? localStorage : sessionStorage
+  storage.setItem(SESSION_KEY, JSON.stringify(renovada))
 }
 
 export function limpiarSesion() {

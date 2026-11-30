@@ -59,11 +59,10 @@ export default function useInstallPrompt() {
   }, [estadoInstalacion.installed])
 
   async function install() {
-    if (iosSafari) {
+    if (iosSafari || !estadoInstalacion.promptEvent) {
       setShowInstructions((visible) => !visible)
       return
     }
-    if (!estadoInstalacion.promptEvent) return
 
     setFeedback('')
     try {
