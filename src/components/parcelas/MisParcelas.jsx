@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { editarParcela, listarParcelas, registrarParcela } from '../../api/parcelas'
 import { validarParcela } from './reglasParcela'
 import useOnlineStatus from '../../hooks/useOnlineStatus'
+import { obtenerSesion } from '../../auth/sesion'
+import { STORE_NAMES } from '../../storage/agroDb'
+import { guardarCambioOffline, listarParcelasOffline, cachearParcelas } from '../../storage/offlineData'
 import AlertMessage from '../ui/AlertMessage'
 import BaseButton from '../ui/BaseButton'
 import BaseCard from '../ui/BaseCard'
@@ -26,9 +29,16 @@ export default function MisParcelas() {
       const datos = await listarParcelas({ signal })
       if (signal?.aborted) return
       setParcelas(datos)
+      void cachearParcelas(obtenerSesion()?.usuario?.id, datos)
       setEstado('listo')
     } catch {
-      if (!signal?.aborted) setEstado('error')
+      if (!signal?.aborted) {
+        const cached = await listarParcelasOffline(obtenerSesion()?.usuario?.id).catch(() => [])
+        if (cached.length) {
+          setParcelas(cached)
+          setEstado('listo')
+        } else setEstado('error')
+      }
     }
   }, [])
 
@@ -43,7 +53,7 @@ export default function MisParcelas() {
     setErrors({})
     setMensaje('')
     setResultadoIncierto(false)
-    setForm(parcela ? { id: parcela.id, nombre: parcela.nombre, superficieHa: String(parcela.superficieHa), ubicacionReferencia: parcela.ubicacionReferencia || '' } : { ...vacia })
+    setForm(parcela ? { id: parcela.id, localId: parcela.localId, nombre: parcela.nombre, superficieHa: String(parcela.superficieHa), ubicacionReferencia: parcela.ubicacionReferencia || '' } : { ...vacia })
   }
 
   function cambiar(event) {
@@ -58,12 +68,36 @@ export default function MisParcelas() {
     const validacion = validarParcela(form)
     setErrors(validacion)
     if (Object.keys(validacion).length || guardando) return
-    if (!online) { setMensaje('Para guardar parcelas necesitas conexión a Internet.'); return }
     setGuardando(true)
     setMensaje('')
     const datos = { nombre: form.nombre.trim(), superficieHa: Number(form.superficieHa), ubicacionReferencia: form.ubicacionReferencia.trim() || null }
     try {
-      if (form.id) await editarParcela(form.id, datos)
+      if (!online) {
+        const userId = obtenerSesion()?.usuario?.id
+        const idLocal = form.localId || intentoId.current || crypto.randomUUID()
+        intentoId.current = idLocal
+        const record = {
+          ...(parcelas.find((parcel) => String(parcel.id) === String(form.id)) || {}),
+          ...datos,
+          id: form.id ? String(form.id) : idLocal,
+          localId: idLocal,
+          idLocal,
+          serverId: form.id || null,
+          numeroCultivos: 0,
+          syncStatus: 'pendiente',
+        }
+        await guardarCambioOffline(userId, STORE_NAMES.userParcels, record, {
+          entityType: 'parcela',
+          operation: form.id ? 'editar' : 'crear',
+          idLocal,
+          data: form.id ? { ...datos, id: Number(form.id) } : datos,
+        })
+        intentoId.current = null
+        setForm(null)
+        setMensaje('Parcela guardada en este dispositivo; se sincronizará al recuperar la conexión.')
+        await cargar()
+        return
+      } else if (form.id) await editarParcela(form.id, datos)
       else {
         intentoId.current ||= crypto.randomUUID()
         await registrarParcela({ ...datos, idLocal: intentoId.current })

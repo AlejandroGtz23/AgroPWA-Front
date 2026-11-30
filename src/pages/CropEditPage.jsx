@@ -12,6 +12,9 @@ import { comprimirFotografia } from '../components/cultivos/comprimirFotografia'
 import { fechaActualMexico } from '../components/cultivos/reglasCultivo'
 import { validarEdicionCultivo } from '../components/cultivos/reglasEdicionCultivo'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { obtenerSesion } from '../auth/sesion'
+import { STORE_NAMES } from '../storage/agroDb'
+import { cachearDetalleCultivo, guardarCambioOffline, guardarCatalogoOffline, obtenerCatalogoOffline, listarParcelasOffline, obtenerDetalleCultivoOffline } from '../storage/offlineData'
 
 const vacio = { nombre: '', idTipoCultivo: '', variedad: '', fechaSiembra: '', idParcela: '', estado: 'activo', fechaCosecha: '', observaciones: '' }
 
@@ -68,6 +71,9 @@ export default function CropEditPage() {
       listarParcelas({ signal: controller.signal }),
     ]).then(([detalle, listaTipos, listaParcelas]) => {
       if (controller.signal.aborted) return
+      const userId = obtenerSesion()?.usuario?.id
+      void cachearDetalleCultivo(userId, detalle)
+      void guardarCatalogoOffline(userId, 'tipos-cultivo', listaTipos)
       setCultivo(detalle.cultivo)
       setTipos(listaTipos)
       setParcelas(listaParcelas)
@@ -77,7 +83,25 @@ export default function CropEditPage() {
       setErrors({})
       setMensaje(null)
     }).catch((error) => {
-      if (!controller.signal.aborted) setMensaje({ tipo: error.status === 404 ? 'no-encontrado' : 'error', texto: error.status === 404 ? 'El cultivo no existe o no tienes acceso a él.' : online ? 'No se pudieron cargar los datos del cultivo. Intenta nuevamente.' : 'La edición offline aún no está disponible; no se guardarán cambios localmente.' })
+      if (!controller.signal.aborted) {
+        const userId = obtenerSesion()?.usuario?.id
+        Promise.all([
+          obtenerDetalleCultivoOffline(userId, cropId),
+          obtenerCatalogoOffline(userId, 'tipos-cultivo'),
+          listarParcelasOffline(userId),
+        ]).then(([detail, cachedTypes, cachedParcels]) => {
+          if (controller.signal.aborted) return
+          if (detail) {
+            setCultivo(detail.cultivo)
+            setTipos(cachedTypes || [])
+            setParcelas(cachedParcels)
+            const values = valoresDeCultivo(detail.cultivo)
+            setForm(values)
+            setOriginal(values)
+            setMensaje(null)
+          } else setMensaje({ tipo: error.status === 404 ? 'no-encontrado' : 'error', texto: error.status === 404 ? 'El cultivo no existe o no tienes acceso a él.' : 'No hay una copia local de este cultivo y sus catálogos.' })
+        }).catch(() => setMensaje({ tipo: 'error', texto: 'No se pudo leer la información local.' }))
+      }
     }).finally(() => { if (!controller.signal.aborted) setCargando(false) })
     return () => controller.abort()
   }, [cropId, intento])
@@ -121,8 +145,6 @@ export default function CropEditPage() {
     setErrors(validacion)
     if (Object.keys(validacion).length || guardando) return
     if (!dirty) { setMensaje({ tipo: 'info', texto: 'No hay cambios pendientes.' }); return }
-    if (!online) { setMensaje({ tipo: 'error', texto: 'No hay conexión. La edición offline sigue pendiente y tus cambios no se han guardado.' }); return }
-
     setGuardando(true)
     setMensaje(null)
     try {
@@ -138,15 +160,53 @@ export default function CropEditPage() {
           fechaCosecha: form.estado === 'finalizado' ? form.fechaCosecha : null,
           observaciones: form.observaciones.trim() || null,
         }
-        const actualizado = await editarCultivo(cropId, payload)
+        if (!online) {
+          const userId = obtenerSesion()?.usuario?.id
+          const tipo = tipos.find((item) => String(item.id) === String(payload.idTipoCultivo))
+          const parcela = parcelas.find((item) => String(item.id) === String(payload.idParcela))
+          const idParcelaServidor = parcela?.serverId || (Number.isFinite(Number(payload.idParcela)) ? Number(payload.idParcela) : null)
+          const idLocal = cultivo.localId || cultivo.idLocal || crypto.randomUUID()
+          const localRecord = {
+            ...cultivo,
+            id: String(cultivo.id),
+            localId: idLocal,
+            idLocal: idLocal,
+            nombre: payload.nombre,
+            idTipoCultivo: payload.idTipoCultivo,
+            tipo: tipo?.nombre || cultivo.tipo,
+            idParcela: payload.idParcela,
+            parcela: parcela?.nombre || cultivo.parcela,
+            fechaSiembra: payload.fechaSiembra,
+            fechaCosecha: payload.fechaCosecha,
+            estado: payload.estado === 'activo' ? 'Activo' : payload.estado === 'finalizado' ? 'Finalizado' : 'Perdido',
+            observaciones: payload.observaciones,
+            syncStatus: 'pendiente',
+            estadoSincronizacion: 'Pendiente',
+          }
+          await guardarCambioOffline(userId, STORE_NAMES.userCrops, localRecord, {
+            entityType: 'cultivo',
+            operation: 'editar',
+            idLocal,
+            data: {
+              ...payload,
+              id: Number(cropId),
+              idParcela: idParcelaServidor,
+              idLocalParcela: idParcelaServidor ? null : (parcela?.localId || parcela?.idLocal || null),
+              fechaModificacion: cultivo.fechaActualizacion || cultivo.actualizadoUtc,
+            },
+          })
+          actualizadoCultivo = localRecord
+        } else {
+          const actualizado = await editarCultivo(cropId, payload)
         actualizadoCultivo = actualizado?.cultivo || actualizado || { ...cultivo, ...payload }
+        }
         setCultivo(actualizadoCultivo)
         const valores = valoresDeCultivo(actualizadoCultivo)
         setForm(valores)
         setOriginal(valores)
       }
-      const portadaGuardada = portadaArchivo ? await subirPortada(actualizadoCultivo) : true
-      setMensaje({ tipo: 'exito', texto: portadaGuardada ? 'Cambios guardados correctamente.' : 'Los datos se guardaron, pero la foto de portada sigue pendiente.' })
+      const portadaGuardada = portadaArchivo && online ? await subirPortada(actualizadoCultivo) : true
+      setMensaje({ tipo: 'exito', texto: !online ? 'Cambios guardados en este dispositivo; se sincronizarán cuando vuelva la conexión.' : portadaGuardada ? 'Cambios guardados correctamente.' : 'Los datos se guardaron, pero la foto de portada sigue pendiente.' })
     } catch (error) {
       if (error.status === 400 && Object.keys(error.errors || {}).length) {
         const mapa = { Nombre: 'nombre', IdTipoCultivo: 'idTipoCultivo', FechaSiembra: 'fechaSiembra', IdParcela: 'idParcela', Estado: 'estado', FechaCosecha: 'fechaCosecha', Variedad: 'variedad', Observaciones: 'observaciones' }
@@ -171,7 +231,7 @@ export default function CropEditPage() {
   return <div className="page-shell stack">
     <div className="crop-form-heading"><Link to={`/app/cultivos/${cropId}`} aria-label="Volver al detalle">←</Link><div><span className="eyebrow">P07 · Editar cultivo</span><h1>Editar cultivo</h1></div></div>
     <p className="muted">Actualiza los datos del cultivo. Última modificación: {fechaModificacion(cultivo.fechaActualizacion || cultivo.actualizadoUtc)}.</p>
-    {!online && <AlertMessage title="Sin conexión" tone="warning">Los cambios no se guardarán en este dispositivo porque la edición offline aún no está habilitada.</AlertMessage>}
+    {!online && <AlertMessage title="Sin conexión" tone="warning">Los cambios se guardarán localmente. Las fotografías requieren conexión y no se guardarán sin ella.</AlertMessage>}
     {mensaje && mensaje.tipo !== 'no-encontrado' && <AlertMessage title={mensaje.tipo === 'exito' ? 'Guardado' : 'Cultivo'} tone={alertTone}>{mensaje.texto}</AlertMessage>}
     <div className="crop-unsaved" role="status"><span className={`crop-unsaved__dot${dirty ? ' is-dirty' : ''}`} />{dirty ? 'Cambios sin guardar' : 'Todos los cambios están guardados'}</div>
     <BaseCard><form className="form-grid crop-form" onSubmit={guardar} noValidate>
@@ -191,7 +251,7 @@ export default function CropEditPage() {
        <div className="base-field"><label htmlFor="editar-observaciones">Observaciones</label><textarea id="editar-observaciones" name="observaciones" value={form.observaciones} onChange={cambiar} maxLength={300} disabled={guardando} aria-invalid={errors.observaciones ? true : undefined} aria-describedby="editar-observaciones-ayuda" />{errors.observaciones && <small role="alert">{errors.observaciones}</small>}<small id="editar-observaciones-ayuda" className="muted">{form.observaciones.length} / 300 caracteres</small></div>
        <SelectorFotoPortada archivo={portadaArchivo} src={cultivo.portadaUrl} onChange={(archivo) => { setPortadaArchivo(archivo); setPortadaIdLocal(null); setPortadaError('') }} disabled={guardando || !online} />
        {portadaError && <AlertMessage title="Foto de portada pendiente" tone="warning">{portadaError}</AlertMessage>}
-       <div className="form-actions"><BaseButton variant="secondary" disabled={guardando} onClick={cancelar}>Cancelar</BaseButton><BaseButton type="submit" disabled={guardando || !online}>{guardando ? 'Guardando…' : 'Guardar cambios'}</BaseButton></div>
+        <div className="form-actions"><BaseButton variant="secondary" disabled={guardando} onClick={cancelar}>Cancelar</BaseButton><BaseButton type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</BaseButton></div>
     </form></BaseCard>
   </div>
 }

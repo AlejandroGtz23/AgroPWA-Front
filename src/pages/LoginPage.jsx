@@ -52,6 +52,7 @@ export default function LoginPage() {
 
   return <AuthShell title="Cultiva información, cosecha mejores decisiones.">
     <BaseCard className="auth-card">
+      <Link className="auth-back" to="/"><span aria-hidden="true">←</span> Volver al inicio</Link>
       <span className="eyebrow">P02 · Acceso</span><h1>Bienvenido a Agro</h1><p className="muted">Accede a tu espacio de trabajo.</p>
       {location.state?.mensaje && <AlertMessage title="Sesión">{location.state.mensaje}</AlertMessage>}
       <form className="form-grid" onSubmit={submit} noValidate>

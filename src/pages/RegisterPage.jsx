@@ -94,6 +94,7 @@ export default function RegisterPage() {
 
   return <AuthShell className="auth-page--register" title="Comienza a organizar tus cultivos.">
     <BaseCard className="auth-card auth-card--register">
+      <Link className="auth-back" to="/"><span aria-hidden="true">←</span> Volver al inicio</Link>
       <span className="eyebrow">CREA TU ESPACIO</span><h1>Crear cuenta</h1><p className="muted">Completa tus datos para comenzar.</p>
       <form className="form-grid register-form" onSubmit={submit} noValidate>
         <div className="register-fields">
