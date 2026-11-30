@@ -42,9 +42,9 @@ export default function LandingPage() {
       <header className="public-nav">
         <Link className="brand" to="/"><span className="brand__mark" />AGRO</Link>
         <nav className="public-nav__links" aria-label="Acceso">
-          <Link to="/login">Iniciar sesión</Link>
+          <Link className="public-nav__action public-nav__action--login" to="/login">Iniciar sesión</Link>
           <InstallAppButton />
-          <Link to="/registro"><BaseButton>Crear cuenta</BaseButton></Link>
+          <Link className="public-nav__action public-nav__action--register" to="/registro"><BaseButton>Crear cuenta</BaseButton></Link>
         </nav>
       </header>
       <main>

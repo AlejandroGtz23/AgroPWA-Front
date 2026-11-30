@@ -10,6 +10,9 @@ import CultivoPortada from '../components/cultivos/CultivoPortada'
 import { deshacerEliminacionCultivo, observarEliminaciones, observarResultadoEliminacion } from '../components/cultivos/gestorEliminacion'
 import { diasDesdeSiembra } from '../components/cultivos/reglasCultivo'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { obtenerSesion } from '../auth/sesion'
+import { cachearCultivos, guardarCatalogoOffline, obtenerCatalogoOffline } from '../storage/offlineData'
+import { obtenerRegistrosUsuario, STORE_NAMES } from '../storage/agroDb'
 
 const pageSize = 20
 
@@ -18,6 +21,7 @@ export default function CropsPage() {
   const [buscar, setBuscar] = useState('')
   const [consulta, setConsulta] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('')
+  const [soloPendientes, setSoloPendientes] = useState(false)
   const [tipoFiltro, setTipoFiltro] = useState('')
   const [pagina, setPagina] = useState(1)
   const [tipos, setTipos] = useState([])
@@ -26,6 +30,7 @@ export default function CropsPage() {
   const [eliminaciones, setEliminaciones] = useState([])
   const [mensajeAccion, setMensajeAccion] = useState(null)
   const [ahora, setAhora] = useState(Date.now())
+  const [pendientesLocales, setPendientesLocales] = useState([])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -37,8 +42,11 @@ export default function CropsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    listarTiposCultivo({ signal: controller.signal }).then(setTipos).catch(() => {
-      if (!controller.signal.aborted) setTipos([])
+    listarTiposCultivo({ signal: controller.signal }).then((catalog) => {
+      setTipos(catalog)
+      void guardarCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-cultivo', catalog).catch(() => {})
+    }).catch(async () => {
+      if (!controller.signal.aborted) setTipos(await obtenerCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-cultivo').catch(() => []))
     })
     return () => controller.abort()
   }, [])
@@ -61,13 +69,32 @@ export default function CropsPage() {
         signal,
       })
       if (signal?.aborted) return
+      void cachearCultivos(obtenerSesion()?.usuario?.id, data.elementos || []).catch(() => {})
       const total = data.total || 0
       const ultimaPagina = Math.max(1, Math.ceil(total / pageSize))
       if (pagina > ultimaPagina) { setPagina(ultimaPagina); return }
       setResultado({ elementos: data.elementos || [], total })
+      const localRecords = await obtenerRegistrosUsuario(STORE_NAMES.userCrops, obtenerSesion()?.usuario?.id).catch(() => [])
+      setPendientesLocales(localRecords.filter((crop) => ['pendiente', 'error', 'pendiente_eliminacion'].includes(crop.syncStatus)))
       setEstado('listo')
     } catch {
-      if (!signal?.aborted) setEstado('error')
+      if (!signal?.aborted) {
+        const userId = obtenerSesion()?.usuario?.id
+        const localCrops = userId ? await obtenerRegistrosUsuario(STORE_NAMES.userCrops, userId).catch(() => []) : []
+        if (localCrops.length) {
+          const pending = localCrops.filter((crop) => ['pendiente', 'error', 'pendiente_eliminacion'].includes(crop.syncStatus))
+          setPendientesLocales(pending)
+          const elementos = localCrops.filter((crop) => {
+            if (crop.syncStatus === 'pendiente_eliminacion') return false
+            const match = !consulta || `${crop.nombre} ${crop.parcela}`.toLowerCase().includes(consulta.toLowerCase())
+            const statusMatch = !estadoFiltro || String(crop.estado).toLowerCase() === estadoFiltro.toLowerCase()
+            const typeMatch = !tipoFiltro || String(crop.idTipoCultivo) === String(tipoFiltro)
+            return match && statusMatch && typeMatch
+          })
+          setResultado({ elementos: elementos.slice((pagina - 1) * pageSize, pagina * pageSize), total: elementos.length })
+          setEstado('listo')
+        } else setEstado('error')
+      }
     }
   }, [consulta, estadoFiltro, tipoFiltro, pagina])
 
@@ -95,9 +122,13 @@ export default function CropsPage() {
   }
 
   const idsPendientes = new Set(eliminaciones.map((item) => item.id))
-  const elementosVisibles = resultado.elementos.filter((crop) => !idsPendientes.has(String(crop.id)))
   const eliminacionesEnPagina = eliminaciones.filter((item) => resultado.elementos.some((crop) => String(crop.id) === item.id)).length
-  const totalVisible = Math.max(0, resultado.total - eliminacionesEnPagina)
+  const sourceElements = soloPendientes
+    ? pendientesLocales.filter((crop) => crop.syncStatus !== 'pendiente_eliminacion')
+    : resultado.elementos
+  const totalVisible = soloPendientes ? sourceElements.length : Math.max(0, resultado.total - eliminacionesEnPagina)
+  const paginaElements = soloPendientes ? sourceElements.slice((pagina - 1) * pageSize, pagina * pageSize) : sourceElements
+  const elementosVisibles = paginaElements.filter((crop) => !idsPendientes.has(String(crop.id)))
   const inicio = totalVisible ? (pagina - 1) * pageSize + 1 : 0
   const fin = Math.min(pagina * pageSize, totalVisible)
 
@@ -108,11 +139,11 @@ export default function CropsPage() {
       <BaseField id="filtrar-tipo" label="Tipo de cultivo" as="select" value={tipoFiltro} onChange={(event) => cambiarFiltro(setTipoFiltro, event.target.value)}>
         <option value="">Todos los tipos</option>{tipos.map((tipo) => <option value={tipo.id} key={tipo.id}>{tipo.nombre}</option>)}
       </BaseField>
-      <BaseButton variant="secondary" onClick={() => cambiarFiltro(setEstadoFiltro, '')}>Quitar filtros</BaseButton>
+      <BaseButton variant="secondary" onClick={() => { cambiarFiltro(setEstadoFiltro, ''); setSoloPendientes(false) }}>Quitar filtros</BaseButton>
     </div>
     <div className="crop-filter-row" aria-label="Filtrar por estado">
       {[[ '', 'Todos' ], ['activo', 'Activos'], ['finalizado', 'Finalizados'], ['perdido', 'Perdidos']].map(([value, label]) => <button className={`crop-filter${estadoFiltro === value ? ' is-selected' : ''}`} type="button" key={value || 'todos'} aria-pressed={estadoFiltro === value} onClick={() => cambiarFiltro(setEstadoFiltro, value)}>{label}</button>)}
-      <span className="crop-filter crop-filter--disabled" title="La cola local aún no está aislada por usuario">Pendientes · no disponible</span>
+      <button className={`crop-filter${soloPendientes ? ' is-selected' : ''}`} type="button" aria-pressed={soloPendientes} onClick={() => { setSoloPendientes((current) => !current); setPagina(1) }}>Pendientes ({pendientesLocales.filter((crop) => crop.syncStatus !== 'pendiente_eliminacion').length})</button>
     </div>
     {eliminaciones.map((item) => <AlertMessage key={item.id} title={item.estado === 'eliminando' ? 'Eliminando cultivo…' : 'Cultivo eliminado'} tone="warning">
       <span>{item.estado === 'eliminando' ? `${item.nombre}: enviando la eliminación al servidor.` : `${item.nombre}: puedes deshacer durante ${Math.max(1, Math.ceil((item.venceEn - ahora) / 1000))} segundos.`}</span>
@@ -121,7 +152,7 @@ export default function CropsPage() {
     {mensajeAccion && <AlertMessage title="No se completó la eliminación" tone="danger">{mensajeAccion}</AlertMessage>}
     {estado === 'cargando' && <p role="status">Cargando cultivos…</p>}
     {estado === 'error' && <AlertMessage title="No se pudieron cargar tus cultivos" tone="warning">{online ? 'Verifica la conexión e intenta de nuevo.' : 'El acceso a cultivos sin conexión todavía no está habilitado; no hay datos en caché que se puedan mostrar.'} <BaseButton variant="secondary" onClick={() => cargar()}>Reintentar</BaseButton></AlertMessage>}
-    {estado === 'listo' && totalVisible === 0 && <BaseCard className="crop-empty"><h2>{eliminaciones.length ? 'Cultivo eliminado' : consulta || estadoFiltro || tipoFiltro ? 'No encontramos resultados' : 'Aún no tienes cultivos'}</h2><p className="muted">{eliminaciones.length ? 'La lista se actualizará al terminar la operación.' : consulta || estadoFiltro || tipoFiltro ? 'Prueba con otra búsqueda o quita los filtros.' : 'Registra tu primer cultivo para comenzar a llevar el seguimiento.'}</p>{!eliminaciones.length && !consulta && !estadoFiltro && !tipoFiltro && <Link to="/app/cultivos/nuevo"><BaseButton>Registrar mi primer cultivo</BaseButton></Link>}</BaseCard>}
+     {estado === 'listo' && totalVisible === 0 && <BaseCard className="crop-empty"><h2>{soloPendientes ? 'No hay cambios pendientes' : eliminaciones.length ? 'Cultivo eliminado' : consulta || estadoFiltro || tipoFiltro ? 'No encontramos resultados' : 'Aún no tienes cultivos'}</h2><p className="muted">{soloPendientes ? 'Los cultivos que guardes sin conexión aparecerán aquí.' : eliminaciones.length ? 'La lista se actualizará al terminar la operación.' : consulta || estadoFiltro || tipoFiltro ? 'Prueba con otra búsqueda o quita los filtros.' : 'Registra tu primer cultivo para comenzar a llevar el seguimiento.'}</p>{!soloPendientes && !eliminaciones.length && !consulta && !estadoFiltro && !tipoFiltro && <Link to="/app/cultivos/nuevo"><BaseButton>Registrar mi primer cultivo</BaseButton></Link>}</BaseCard>}
     {estado === 'listo' && elementosVisibles.length > 0 && <>
       <div className="crop-grid">{elementosVisibles.map((crop) => <Link className="crop-link" to={`/app/cultivos/${crop.id}`} key={crop.id}>
         <BaseCard className="crop-card">
