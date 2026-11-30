@@ -98,7 +98,7 @@ export default function PhotosPage() {
 
   async function adjuntar() {
     if (!online) {
-      setMensaje('No hay conexión. Las fotografías no se guardarán en este dispositivo; el almacenamiento offline requiere acordar el aislamiento por usuario.')
+      setMensaje('No hay conexión. La carga de fotografías requiere conexión y no forma parte del modo offline.')
       return
     }
     if (subiendo) return
@@ -134,7 +134,7 @@ export default function PhotosPage() {
     {estado === 'error' && <AlertMessage title="No se pudo cargar el avance" tone="warning">{mensaje}</AlertMessage>}
     {estado === 'listo' && <>
       <div className="page-heading"><p>{detalle.cultivo.nombre} · {avance.tipo || 'Actividad'}</p><p className="muted">{avance.descripcion}</p></div>
-      {!online && <AlertMessage title="Sin conexión" tone="warning">Las fotografías no se guardarán en este dispositivo. El uso offline requiere acordar el aislamiento de datos por usuario.</AlertMessage>}
+      {!online && <AlertMessage title="Sin conexión" tone="warning">La carga y eliminación de fotografías requiere conexión a Internet. Los cambios de parcelas, cultivos y avances sí se guardan localmente.</AlertMessage>}
       {mensaje && <AlertMessage title="No se pudo adjuntar una fotografía" tone="warning">{mensaje}</AlertMessage>}
       <BaseCard className="stack">
         <p className="muted">{fotosExistentes + archivos.length} de {maxFotos} fotografías</p>

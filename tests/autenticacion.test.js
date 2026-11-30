@@ -14,7 +14,7 @@ globalThis.sessionStorage = new Storage()
 globalThis.localStorage = new Storage()
 Object.defineProperty(globalThis, 'navigator', { value: { locks: { request: async (_name, fn) => fn() } }, configurable: true })
 
-const { guardarSesion, obtenerSesion, limpiarSesion, esRecordada } = await import('../src/auth/sesion.js')
+const { guardarSesion, obtenerSesion, limpiarSesion, esRecordada, tieneAccesoOffline } = await import('../src/auth/sesion.js')
 const { solicitarAutenticada, renovar, verificarSesionGuardada } = await import('../src/auth/autenticacion.js')
 const { cerrarSesion } = await import('../src/auth/cerrarSesion.js')
 const { contarRegistrosEnCola } = await import('../src/storage/agroDb.js')
@@ -41,6 +41,17 @@ test('persistencia distingue sesión temporal y recordada', () => {
   assert.equal(obtenerSesion().accessToken, 'access-b')
   limpiarSesion()
   assert.equal(obtenerSesion(), null)
+})
+
+test('la sesión offline queda limitada por la duración elegida y se invalida al cerrar sesión', () => {
+  guardarSesion(sesion('offline'))
+  assert.equal(tieneAccesoOffline(), true)
+  const temporal = obtenerSesion()
+  temporal.accesoOfflineHasta = new Date(Date.now() - 1000).toISOString()
+  sessionStorage.setItem('agro.sesion', JSON.stringify(temporal))
+  assert.equal(tieneAccesoOffline(), false)
+  limpiarSesion()
+  assert.equal(tieneAccesoOffline(), false)
 })
 
 test('sin sesión guardada permite acceso público sin llamar a la API', async () => {
@@ -152,24 +163,34 @@ test('logout conserva la advertencia de fallo remoto y elimina la sesión local'
   assert.equal(obtenerSesion(), null)
 })
 
-test('la comprobación de cola cuenta registros sin borrarlos', async () => {
+test('la comprobación de cola cuenta solo los registros del usuario sin borrarlos', async () => {
   let closed = false
   globalThis.indexedDB = { open: () => {
     const open = {}
     const db = { close: () => { closed = true }, transaction: (name, mode) => {
-      assert.equal(name, 'colaSincronizacion')
+      assert.equal(name, 'colaSincronizacionUsuario')
       assert.equal(mode, 'readonly')
-      const transaction = { objectStore: () => ({ count: () => {
-        const request = { result: 3 }
-        queueMicrotask(() => { request.onsuccess(); transaction.oncomplete() })
-        return request
-      } }) }
+      const transaction = {
+        objectStore: () => ({
+          index: (indexName) => {
+            assert.equal(indexName, 'userId')
+            return {
+              getAll: (userId) => {
+                assert.equal(userId, 'usuario-1')
+                const request = { result: [{ status: 'pendiente' }, { status: 'sincronizado' }, { status: 'error' }] }
+                queueMicrotask(() => { request.onsuccess(); transaction.oncomplete() })
+                return request
+              },
+            }
+          },
+        }),
+      }
       return transaction
     } }
     queueMicrotask(() => { open.result = db; open.onsuccess() })
     return open
   } }
-  assert.equal(await contarRegistrosEnCola(), 3)
+  assert.equal(await contarRegistrosEnCola('usuario-1'), 2)
   assert.equal(closed, true)
 })
 
