@@ -134,7 +134,7 @@ try {
   })()`)
   await ir('/app')
   await esperar("Boolean(document.querySelector('.dashboard-welcome'))")
-  await medir(['/app', '/app/cultivos', '/app/cultivos/nuevo', '/app/cultivos/1', '/app/cultivos/1/editar', '/app/cultivos/1/actividad', '/app/actividades/1/fotos?cultivo=1', '/app/sincronizacion', '/app/perfil', '/app/perfil?seccion=seguridad', '/app/perfil?seccion=parcelas'])
+  await medir(['/app', '/app/cultivos', '/app/cultivos/nuevo', '/app/cultivos/1', '/app/cultivos/1/editar', '/app/cultivos/1/actividad', '/app/actividades/1/fotos?cultivo=1', '/app/sincronizacion', '/app/perfil', '/app/perfil?seccion=seguridad', '/app/perfil?seccion=parcelas', '/app/ayuda'])
   const desbordamientos = reporte.filter((item) => item.contenido > item.ancho + 1)
   await writeFile(join(output, 'mediciones.json'), JSON.stringify(reporte, null, 2))
   console.log(`Capturas y mediciones: ${output}`)

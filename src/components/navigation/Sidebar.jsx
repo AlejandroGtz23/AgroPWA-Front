@@ -18,7 +18,7 @@ export default function Sidebar({ onOcultar, onDestino, drawer = false }) {
       <nav aria-label="Navegación principal">
         {links.map(([label, to]) => <NavLink key={to} to={to} end={to === '/app'} onClick={onDestino}>{label}</NavLink>)}
       </nav>
-      <section className="sidebar__help"><h2>Aplicación y ayuda</h2><InstallAppButton /><NavLink to="/?ayuda=1#contacto" onClick={onDestino}>Ayuda y soporte</NavLink></section>
+      <section className="sidebar__help"><h2>Aplicación y ayuda</h2><InstallAppButton /><NavLink to="/app/ayuda" onClick={onDestino}>Ayuda y soporte</NavLink></section>
       <div className="sidebar__account"><h2>Cuenta</h2><CerrarSesion onDestino={onDestino} /></div>
       <small>Agro · Gestión de cultivos</small>
     </aside>
