@@ -86,6 +86,7 @@ export default function SyncPage() {
     </BaseCard>
     {message && <AlertMessage title="Sincronización" tone={message.includes('no ') || message.includes('No ') ? 'warning' : 'info'}>{message}</AlertMessage>}
     {pendientes.length > 0 && <BaseCard><h2>Cola de cambios</h2><ul className="sync-queue">{pendientes.map((item) => <li key={item.id}><strong>{item.entityType}</strong> · {item.operation}<StatusTag tone={item.status === 'error' ? 'warning' : 'neutral'}>{item.status === 'error' ? 'Requiere atención' : 'Pendiente'}</StatusTag>{item.mensajeError && <p>{item.mensajeError}</p>}</li>)}</ul></BaseCard>}
+    {pendientes.length === 0 && <BaseCard className="crop-empty"><h2>Todo está al día</h2><p className="muted">{sincronizados ? 'Tus cambios locales ya se sincronizaron.' : 'Los cambios que guardes en este dispositivo aparecerán aquí.'}</p></BaseCard>}
     {!online && <AlertMessage title="Modo sin conexión" tone="warning">La información local está aislada por cuenta. No se ha validado la sesión contra el servidor mientras no haya conexión.</AlertMessage>}
     <div><Link to="/app/cultivos"><BaseButton variant="secondary">Volver a mis cultivos</BaseButton></Link></div>
   </div>
