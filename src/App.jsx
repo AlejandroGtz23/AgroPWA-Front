@@ -17,10 +17,11 @@ import ProfilePage from './pages/ProfilePage'
 import NotFoundPage from './pages/NotFoundPage'
 import RecoveryRequestPage from './pages/RecoveryRequestPage'
 import PasswordResetPage from './pages/PasswordResetPage'
+import SessionAccess from './auth/SessionAccess'
 
 export default function App() {
   return (
-    <Routes>
+    <SessionAccess><Routes>
       <Route element={<RestaurarSesion />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
@@ -45,6 +46,6 @@ export default function App() {
 
       <Route path="/inicio" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </Routes></SessionAccess>
   )
 }

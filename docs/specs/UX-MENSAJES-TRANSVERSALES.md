@@ -3,6 +3,8 @@
 **Alcance:** pauta transversal para mensajes de validación, estado, éxito, advertencia y error en toda la aplicación.  
 **Principio:** evitar textos vagos como «Ocurrió un error» cuando se conoce el motivo. El mensaje debe ayudar a entender qué pasó y qué hacer a continuación.
 
+**Seguimiento (2026-12-01):** [Estabilización offline, perfil y responsive](CORRECCION-UX-OFFLINE-PERFIL-RESPONSIVE.md) concreta cómo sustituir avisos offline obsoletos/repetidos por estado compacto, conservando errores reales y límites de validación de sesión.
+
 ## Reglas de contenido
 
 - Usar español claro, natural y consistente; tono amable, directo y sin culpar a la persona.

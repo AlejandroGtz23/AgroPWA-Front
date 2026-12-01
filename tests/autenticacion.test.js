@@ -79,7 +79,7 @@ test('restaurar renueva el token vencido antes de validar la sesión', async () 
 test('restaurar conserva la sesión ante un error de red', async () => {
   guardarSesion(sesion('offline'), true)
   globalThis.fetch = async () => { throw new Error('sin red') }
-  assert.equal(await verificarSesionGuardada(), 'no-disponible')
+  assert.equal(await verificarSesionGuardada(), 'offline')
   assert.ok(obtenerSesion())
 })
 
@@ -160,6 +160,26 @@ test('logout conserva la advertencia de fallo remoto y elimina la sesión local'
   guardarSesion(sesion('logout'))
   globalThis.fetch = async () => { throw new Error('sin red') }
   assert.deepEqual(await cerrarSesion(), { confirmado: false })
+  assert.equal(obtenerSesion(), null)
+})
+
+test('un logout en curso no cierra una cuenta distinta iniciada mientras esperaba', async () => {
+  guardarSesion(sesion('anterior'))
+  let responder
+  globalThis.fetch = async () => new Promise((resolve) => { responder = resolve })
+  const salida = cerrarSesion()
+  await new Promise(setImmediate)
+  guardarSesion({ ...sesion('otra'), usuario: { id: 2 } })
+  responder(new Response(null, { status: 204 }))
+  await salida
+  assert.equal(obtenerSesion().usuario.id, 2)
+  assert.equal(obtenerSesion().refreshToken, 'refresh-otra')
+})
+
+test('logout también elimina el acceso local si tuvo que renovar su propio token', async () => {
+  guardarSesion(sesion('vencida', true))
+  globalThis.fetch = async (url) => url.endsWith('/api/auth/renovar') ? json(sesion('renovada')) : new Response(null, { status: 204 })
+  assert.deepEqual(await cerrarSesion(), { confirmado: true })
   assert.equal(obtenerSesion(), null)
 })
 
