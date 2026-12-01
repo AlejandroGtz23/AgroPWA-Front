@@ -3,6 +3,8 @@
 **Estado:** primera iteración frontend aplicada; requiere revisión visual y pruebas en navegador.
 **Objetivo:** acercar las pantallas existentes a una experiencia consistente, profesional y lista para demostración, sin alterar rutas, contratos de API ni reglas de negocio.
 
+**Seguimiento (2026-12-01):** el usuario reportó problemas funcionales y responsive tras el pulido. Para esas correcciones consultar [Estabilización offline, perfil y responsive](CORRECCION-UX-OFFLINE-PERFIL-RESPONSIVE.md); esta iteración no acredita corrección E2E ni ausencia de regresiones.
+
 ## Principios
 
 1. Priorizar jerarquía y lectura rápida: títulos claros, contexto breve y una acción principal por vista.
