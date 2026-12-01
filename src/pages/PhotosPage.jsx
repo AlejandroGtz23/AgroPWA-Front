@@ -42,6 +42,7 @@ export default function PhotosPage() {
   const [estado, setEstado] = useState('cargando')
   const [mensaje, setMensaje] = useState('')
   const [subiendo, setSubiendo] = useState(false)
+  const [intento, setIntento] = useState(0)
 
   useEffect(() => {
     if (!cropId) {
@@ -67,7 +68,7 @@ export default function PhotosPage() {
       }
     })
     return () => controller.abort()
-  }, [activityId, cropId])
+  }, [activityId, cropId, intento])
 
   const bloqueadas = useMemo(() => archivos.length + fotosExistentes >= maxFotos, [archivos.length, fotosExistentes])
 
@@ -129,9 +130,9 @@ export default function PhotosPage() {
   return <div className="page-shell stack">
     <div className="crop-form-heading"><Link to={cropId ? `/app/cultivos/${cropId}` : '/app/cultivos'} aria-label="Volver al cultivo">←</Link><div><span className="eyebrow">P09 · Fotografías</span><h1>Agregar evidencia</h1></div></div>
     {estado === 'cargando' && <p role="status">Cargando avance…</p>}
-    {estado === 'sin-contexto' && <AlertMessage title="Falta información del avance" tone="warning">Abre esta pantalla desde el detalle del cultivo para asociar las fotografías al avance correcto.</AlertMessage>}
-    {estado === 'no-encontrado' && <AlertMessage title="Avance no encontrado" tone="warning">Vuelve al detalle del cultivo y selecciona un avance existente.</AlertMessage>}
-    {estado === 'error' && <AlertMessage title="No se pudo cargar el avance" tone="warning">{mensaje}</AlertMessage>}
+    {estado === 'sin-contexto' && <><AlertMessage title="Falta información del avance" tone="warning">Abre esta pantalla desde el detalle del cultivo para asociar las fotografías al avance correcto.</AlertMessage><Link to="/app/cultivos"><BaseButton variant="secondary">Ir a mis cultivos</BaseButton></Link></>}
+    {estado === 'no-encontrado' && <><AlertMessage title="Avance no encontrado" tone="warning">Vuelve al detalle del cultivo y selecciona un avance existente.</AlertMessage><Link to={`/app/cultivos/${cropId}`}><BaseButton variant="secondary">Volver al cultivo</BaseButton></Link></>}
+    {estado === 'error' && <><AlertMessage title="No se pudo cargar el avance" tone="warning">{mensaje}</AlertMessage><div className="row"><BaseButton variant="secondary" onClick={() => navigate(`/app/cultivos/${cropId}`)}>Volver al cultivo</BaseButton><BaseButton onClick={() => { setEstado('cargando'); setIntento((valor) => valor + 1) }}>Reintentar</BaseButton></div></>}
     {estado === 'listo' && <>
       <div className="page-heading"><p>{detalle.cultivo.nombre} · {avance.tipo || 'Actividad'}</p><p className="muted">{avance.descripcion}</p></div>
       {!online && <AlertMessage title="Sin conexión" tone="warning">La carga y eliminación de fotografías requiere conexión a Internet. Los cambios de parcelas, cultivos y avances sí se guardan localmente.</AlertMessage>}
