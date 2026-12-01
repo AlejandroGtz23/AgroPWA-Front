@@ -55,6 +55,11 @@ function createStore(database, storeName, indexes) {
 export function openAgroDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
+    let bloqueada = false
+    request.onblocked = () => {
+      bloqueada = true
+      reject(new Error('Otra pestaña está usando una versión anterior del almacenamiento. Cierra esa pestaña y reintenta; no borres los datos del dispositivo.'))
+    }
 
     request.onupgradeneeded = () => {
       const database = request.result
@@ -73,6 +78,7 @@ export function openAgroDatabase() {
     }
 
     request.onsuccess = () => {
+      if (bloqueada) { request.result.close(); return }
       request.result.onversionchange = () => request.result.close()
       resolve(request.result)
     }
@@ -269,5 +275,46 @@ export async function contarRegistrosEnCola(userId) {
     transaction.oncomplete = () => { database.close(); resolve(total) }
     transaction.onabort = () => { database.close(); reject(transaction.error || new Error('No se pudo leer la cola.')) }
     transaction.onerror = () => { database.close(); reject(transaction.error || new Error('No se pudo leer la cola.')) }
+  })
+}
+
+// All reads and writes stay inside one native transaction. The callback is
+// synchronous: awaiting network or another transaction here would break atomicity.
+export async function modificarDatosUsuario(userId, storeNames, modificar) {
+  const ownerId = validarUsuario(userId)
+  storeNames.forEach(assertUserStore)
+  const database = await openAgroDatabase()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(storeNames, 'readwrite')
+    const datos = {}
+    let restantes = storeNames.length
+    let resultado
+    let fallo
+    const contexto = {
+      put(store, record) {
+        const value = { ...record, id: String(record.id), userId: ownerId, storageKey: storageKey(ownerId, record.id), updatedAt: new Date().toISOString() }
+        transaction.objectStore(store).put(value)
+        return value
+      },
+      delete(store, id) { transaction.objectStore(store).delete(storageKey(ownerId, id)) },
+    }
+    storeNames.forEach((store) => {
+      const request = transaction.objectStore(store).index('userId').getAll(ownerId)
+      request.onsuccess = () => {
+        datos[store] = request.result
+        restantes -= 1
+        if (restantes) return
+        try { resultado = modificar(datos, contexto) } catch (error) { fallo = error; transaction.abort() }
+      }
+    })
+    transaction.oncomplete = () => {
+      database.close()
+      window.dispatchEvent(new Event('agro-datos'))
+      resolve(resultado)
+    }
+    transaction.onabort = transaction.onerror = () => {
+      database.close()
+      reject(fallo || transaction.error || new Error('No se pudo actualizar el almacenamiento. Conserva el formulario y libera espacio antes de reintentar.'))
+    }
   })
 }
