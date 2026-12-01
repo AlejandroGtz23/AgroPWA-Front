@@ -1,5 +1,7 @@
 import { ApiError, renovarSesion, solicitarApi } from '../api/cliente.js'
 import { esRecordada, guardarSesion, limpiarSesion, obtenerSesion } from './sesion.js'
+import { bloquearAccesoOffline, registrarValidacionOffline, tieneAccesoOffline } from './sesion.js'
+import { esFalloDisponibilidad, registrarEstadoApi } from '../api/conectividad.js'
 
 let renovacionPendiente
 
@@ -37,18 +39,33 @@ export function renovar() {
 export async function solicitarAutenticada(path, options = {}) {
   let sesion = obtenerSesion()
   if (!sesion) throw new ApiError('Tu sesión terminó. Inicia sesión de nuevo.', 401)
+  if (navigator.onLine === false) {
+    const error = new ApiError('El dispositivo no tiene conexión.', 0)
+    error.noEnviada = true
+    throw error
+  }
   const expiracion = Date.parse(sesion.expiraUtc)
-  if (!Number.isFinite(expiracion) || expiracion <= Date.now() + 30000) sesion = await renovar()
+  if (!Number.isFinite(expiracion) || expiracion <= Date.now() + 30000) {
+    try { sesion = await renovar() } catch (error) { error.noEnviada = true; throw error }
+  }
+  if (options.signal?.aborted) throw Object.assign(new ApiError('Solicitud cancelada.', 0), { cancelada: true, noEnviada: true })
   const solicitar = (token) => solicitarApi(path, { ...options, headers: { ...options.headers, Authorization: `Bearer ${token}` } })
   try {
-    return await solicitar(sesion.accessToken)
+    const resultado = await solicitar(sesion.accessToken)
+    if (String(obtenerSesion()?.usuario?.id) !== String(sesion.usuario.id)) throw new ApiError('La cuenta cambió. No se mostraron datos de la sesión anterior.', 409)
+    return resultado
   } catch (error) {
     if (error.status !== 401) throw error
     const actual = obtenerSesion()
     if (!actual) throw error
     // Si otra petición ya renovó, usar primero el token nuevo.
     const nueva = actual.refreshToken !== sesion.refreshToken ? actual : await renovar()
-    try { return await solicitar(nueva.accessToken) } catch (retryError) {
+    try {
+      if (String(nueva.usuario.id) !== String(sesion.usuario.id)) throw new ApiError('La cuenta cambió.', 409)
+      const resultado = await solicitar(nueva.accessToken)
+      if (String(obtenerSesion()?.usuario?.id) !== String(sesion.usuario.id)) throw new ApiError('La cuenta cambió.', 409)
+      return resultado
+    } catch (retryError) {
       if (retryError.status === 401 && obtenerSesion()?.refreshToken === nueva.refreshToken) limpiarSesion()
       throw retryError
     }
@@ -56,12 +73,21 @@ export async function solicitarAutenticada(path, options = {}) {
 }
 
 // Distingue una sesión rechazada de un fallo temporal sin exponer tokens a la UI.
-export async function verificarSesionGuardada() {
+export async function verificarSesionGuardada(options = {}) {
   if (!obtenerSesion()) return 'sin-sesion'
+  if (navigator.onLine === false) return tieneAccesoOffline() ? 'offline' : 'no-disponible'
   try {
-    await solicitarAutenticada('/api/auth/yo')
+    await solicitarAutenticada('/api/auth/yo', options)
+    if (options.signal?.aborted) return 'no-disponible'
+    registrarValidacionOffline()
     return obtenerSesion() ? 'valida' : 'sin-sesion'
   } catch (error) {
-    return error.status === 401 || !obtenerSesion() ? 'sin-sesion' : 'no-disponible'
+    if (error.status === 401 || !obtenerSesion()) return 'sin-sesion'
+    if (error.status === 403) { bloquearAccesoOffline(); return 'prohibida' }
+    if (esFalloDisponibilidad(error)) {
+      registrarEstadoApi('no-disponible')
+      if (tieneAccesoOffline()) return 'offline'
+    }
+    return 'no-disponible'
   }
 }

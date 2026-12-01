@@ -1,3 +1,5 @@
+import { registrarEstadoApi } from './conectividad.js'
+
 const env = import.meta.env || {}
 const apiUrl = env.VITE_API_URL || (env.PROD
   ? 'https://agropwa-api-cfcfcdbhdddqh7a7.centralus-01.azurewebsites.net'
@@ -29,6 +31,11 @@ export class ApiError extends Error {
 
 export async function solicitarApi(path, options = {}) {
   let response
+  const controller = new AbortController()
+  const cancelar = () => controller.abort()
+  options.signal?.addEventListener('abort', cancelar, { once: true })
+  if (options.signal?.aborted) controller.abort()
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 20000)
   try {
     const headers = { Accept: 'application/json', ...options.headers }
     if (options.body instanceof FormData) {
@@ -39,16 +46,25 @@ export async function solicitarApi(path, options = {}) {
     response = await fetch(`${apiUrl.replace(/\/+$/, '')}${path}`, {
       ...options,
       headers,
+      signal: controller.signal,
     })
-  } catch {
-    throw new ApiError('No pudimos comunicarnos con Agro. Revisa tu conexión y vuelve a intentarlo. Si acabas de enviar cambios, confirma el resultado antes de reenviarlos.', 0)
+    const data = response.status === 204 ? null : await response.json().catch(() => null)
+    if (controller.signal.aborted) throw new Error('Solicitud interrumpida')
+    registrarEstadoApi([502, 503, 504].includes(response.status) ? 'no-disponible' : 'disponible')
+    if (!response.ok) {
+      throw new ApiError(data?.title || mensajeHttp(response.status), response.status, data?.errores || {})
+    }
+    return data
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    const fallo = new ApiError('No pudimos confirmar la respuesta de Agro. Si enviaste cambios, consulta el resultado antes de repetirlos.', 0)
+    fallo.cancelada = Boolean(options.signal?.aborted)
+    if (!fallo.cancelada) registrarEstadoApi('no-disponible')
+    throw fallo
+  } finally {
+    clearTimeout(timeout)
+    options.signal?.removeEventListener('abort', cancelar)
   }
-
-  const data = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new ApiError(data?.title || mensajeHttp(response.status), response.status, data?.errores || {})
-  }
-  return data
 }
 
 export function registrarUsuario(datos) {
