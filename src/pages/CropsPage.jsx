@@ -9,15 +9,17 @@ import StatusTag from '../components/ui/StatusTag'
 import CultivoPortada from '../components/cultivos/CultivoPortada'
 import { deshacerEliminacionCultivo, observarEliminaciones, observarResultadoEliminacion } from '../components/cultivos/gestorEliminacion'
 import { diasDesdeSiembra } from '../components/cultivos/reglasCultivo'
-import useOnlineStatus from '../hooks/useOnlineStatus'
 import { obtenerSesion } from '../auth/sesion'
-import { cachearCultivos, guardarCatalogoOffline, obtenerCatalogoOffline } from '../storage/offlineData'
+import { cachearCultivos, guardarCatalogoOffline, obtenerCatalogoOffline, combinarPendientes, tieneCambiosLocales } from '../storage/offlineData'
+import { permiteLecturaLocal } from '../api/conectividad'
+import useSyncRefresh from '../hooks/useSyncRefresh'
 import { obtenerRegistrosUsuario, STORE_NAMES } from '../storage/agroDb'
+import { validarFiltros } from '../validation/filtros.js'
+import { errorTexto } from '../validation/reglas.js'
 
 const pageSize = 20
 
 export default function CropsPage() {
-  const online = useOnlineStatus()
   const [buscar, setBuscar] = useState('')
   const [consulta, setConsulta] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('')
@@ -31,9 +33,14 @@ export default function CropsPage() {
   const [mensajeAccion, setMensajeAccion] = useState(null)
   const [ahora, setAhora] = useState(Date.now())
   const [pendientesLocales, setPendientesLocales] = useState([])
+  const [lecturaLocal, setLecturaLocal] = useState(false)
+  const [errorLectura, setErrorLectura] = useState('')
+  const revision = useSyncRefresh()
+  const errorBusqueda = errorTexto(buscar, { maximo: 80 })
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (errorTexto(buscar, { maximo: 80 })) return
       setPagina(1)
       setConsulta(buscar.trim())
     }, 250)
@@ -45,8 +52,8 @@ export default function CropsPage() {
     listarTiposCultivo({ signal: controller.signal }).then((catalog) => {
       setTipos(catalog)
       void guardarCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-cultivo', catalog).catch(() => {})
-    }).catch(async () => {
-      if (!controller.signal.aborted) setTipos(await obtenerCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-cultivo').catch(() => []))
+    }).catch(async (error) => {
+      if (!controller.signal.aborted && permiteLecturaLocal(error)) setTipos(await obtenerCatalogoOffline(obtenerSesion()?.usuario?.id, 'tipos-cultivo').catch(() => []) || [])
     })
     return () => controller.abort()
   }, [])
@@ -58,7 +65,14 @@ export default function CropsPage() {
   }, [eliminaciones.length])
 
   const cargar = useCallback(async (signal) => {
+    const errores = validarFiltros({ buscar: consulta, estado: estadoFiltro, idTipoCultivo: tipoFiltro, pagina, soloPendientes }, tipos)
+    if (Object.keys(errores).length) {
+      setErrorLectura(Object.values(errores).join(' '))
+      setEstado('error')
+      return
+    }
     setEstado('cargando')
+    setErrorLectura('')
     try {
       const data = await listarCultivos({
         buscar: consulta,
@@ -69,20 +83,33 @@ export default function CropsPage() {
         signal,
       })
       if (signal?.aborted) return
-      void cachearCultivos(obtenerSesion()?.usuario?.id, data.elementos || []).catch(() => {})
+      await cachearCultivos(obtenerSesion()?.usuario?.id, data.elementos || []).catch(() => {})
       const total = data.total || 0
       const ultimaPagina = Math.max(1, Math.ceil(total / pageSize))
       if (pagina > ultimaPagina) { setPagina(ultimaPagina); return }
-      setResultado({ elementos: data.elementos || [], total })
       const localRecords = await obtenerRegistrosUsuario(STORE_NAMES.userCrops, obtenerSesion()?.usuario?.id).catch(() => [])
-      setPendientesLocales(localRecords.filter((crop) => ['pendiente', 'error', 'pendiente_eliminacion'].includes(crop.syncStatus)))
+      if (signal?.aborted) return
+      const elementos = combinarPendientes(data.elementos || [], localRecords).filter((crop) => {
+        const match = !consulta || `${crop.nombre} ${crop.parcela}`.toLowerCase().includes(consulta.toLowerCase())
+        return match && (!estadoFiltro || String(crop.estado).toLowerCase() === estadoFiltro) && (!tipoFiltro || String(crop.idTipoCultivo) === tipoFiltro)
+      })
+      setResultado({ elementos, total: Math.max(total, elementos.length) })
+      setPendientesLocales(localRecords.filter(tieneCambiosLocales))
+      setLecturaLocal(false)
       setEstado('listo')
-    } catch {
+    } catch (error) {
       if (!signal?.aborted) {
+        if (!permiteLecturaLocal(error)) { setErrorLectura(error.message); setEstado('error'); return }
         const userId = obtenerSesion()?.usuario?.id
-        const localCrops = userId ? await obtenerRegistrosUsuario(STORE_NAMES.userCrops, userId).catch(() => []) : []
+        let localCrops
+        try { localCrops = await obtenerRegistrosUsuario(STORE_NAMES.userCrops, userId) } catch {
+          setErrorLectura('No se pudo leer el almacenamiento local. No se borraron tus cambios.')
+          setEstado('error')
+          return
+        }
+        if (signal?.aborted) return
         if (localCrops.length) {
-          const pending = localCrops.filter((crop) => ['pendiente', 'error', 'pendiente_eliminacion'].includes(crop.syncStatus))
+          const pending = localCrops.filter(tieneCambiosLocales)
           setPendientesLocales(pending)
           const elementos = localCrops.filter((crop) => {
             if (crop.syncStatus === 'pendiente_eliminacion') return false
@@ -92,20 +119,21 @@ export default function CropsPage() {
             return match && statusMatch && typeMatch
           })
           setResultado({ elementos: elementos.slice((pagina - 1) * pageSize, pagina * pageSize), total: elementos.length })
+          setLecturaLocal(true)
           setEstado('listo')
-        } else setEstado('error')
+        } else { setErrorLectura('No hay copia de cultivos en este dispositivo. Conecta con Agro para cargarla.'); setEstado('error') }
       }
     }
-  }, [consulta, estadoFiltro, tipoFiltro, pagina])
+  }, [consulta, estadoFiltro, tipoFiltro, pagina, soloPendientes, tipos])
 
   useEffect(() => observarEliminaciones(setEliminaciones), [])
 
   useEffect(() => observarResultadoEliminacion((resultadoEliminacion) => {
     if (resultadoEliminacion.ok) {
-      setMensajeAccion(null)
+      setMensajeAccion(resultadoEliminacion.mensaje || null)
       cargar()
     } else {
-      setMensajeAccion('No se pudo eliminar el cultivo. El registro sigue en tu lista; intenta de nuevo.')
+      setMensajeAccion(resultadoEliminacion.error?.status === 0 || resultadoEliminacion.error?.status >= 500 ? 'No pudimos confirmar la eliminación. Consulta el cultivo antes de repetirla.' : resultadoEliminacion.error?.message || 'No se completó la eliminación.')
       cargar()
     }
   }), [cargar])
@@ -114,7 +142,7 @@ export default function CropsPage() {
     const controller = new AbortController()
     cargar(controller.signal)
     return () => controller.abort()
-  }, [cargar])
+  }, [cargar, revision])
 
   function cambiarFiltro(callback, valor) {
     setPagina(1)
@@ -135,7 +163,7 @@ export default function CropsPage() {
   return <div className="page-shell stack">
     <div className="page-heading"><span className="eyebrow">P05 · Mis cultivos</span><h1>Mis cultivos</h1><p>{estado === 'listo' ? `${totalVisible} ${totalVisible === 1 ? 'cultivo registrado' : 'cultivos registrados'}` : 'Consulta y busca tus registros.'}</p></div>
     <div className="crop-toolbar">
-      <BaseField id="buscar-cultivo" label="Buscar por cultivo o parcela" placeholder="Ej. Maíz o Parcela Norte" value={buscar} maxLength={80} onChange={(event) => setBuscar(event.target.value)} />
+      <BaseField id="buscar-cultivo" label="Buscar por cultivo o parcela" placeholder="Ej. Maíz o Parcela Norte" value={buscar} error={errorBusqueda} maxLength={80} onChange={(event) => setBuscar(event.target.value)} />
       <BaseField id="filtrar-tipo" label="Tipo de cultivo" as="select" value={tipoFiltro} onChange={(event) => cambiarFiltro(setTipoFiltro, event.target.value)}>
         <option value="">Todos los tipos</option>{tipos.map((tipo) => <option value={tipo.id} key={tipo.id}>{tipo.nombre}</option>)}
       </BaseField>
@@ -149,10 +177,11 @@ export default function CropsPage() {
       <span>{item.estado === 'eliminando' ? `${item.nombre}: enviando la eliminación al servidor.` : `${item.nombre}: puedes deshacer durante ${Math.max(1, Math.ceil((item.venceEn - ahora) / 1000))} segundos.`}</span>
       {item.estado === 'deshacible' && <BaseButton variant="secondary" onClick={() => deshacerEliminacionCultivo(item.id)}>Deshacer</BaseButton>}
     </AlertMessage>)}
-    {mensajeAccion && <AlertMessage title="No se completó la eliminación" tone="danger">{mensajeAccion}</AlertMessage>}
+    {mensajeAccion && <AlertMessage title="Resultado de la eliminación" tone="warning">{mensajeAccion}</AlertMessage>}
     {estado === 'cargando' && <p role="status">Cargando cultivos…</p>}
-    {estado === 'error' && <AlertMessage title="No se pudieron cargar tus cultivos" tone="warning">{online ? 'Verifica la conexión e intenta de nuevo.' : 'El acceso a cultivos sin conexión todavía no está habilitado; no hay datos en caché que se puedan mostrar.'} <BaseButton variant="secondary" onClick={() => cargar()}>Reintentar</BaseButton></AlertMessage>}
-     {estado === 'listo' && totalVisible === 0 && <BaseCard className="crop-empty"><h2>{soloPendientes ? 'No hay cambios pendientes' : eliminaciones.length ? 'Cultivo eliminado' : consulta || estadoFiltro || tipoFiltro ? 'No encontramos resultados' : 'Aún no tienes cultivos'}</h2><p className="muted">{soloPendientes ? 'Los cultivos que guardes sin conexión aparecerán aquí.' : eliminaciones.length ? 'La lista se actualizará al terminar la operación.' : consulta || estadoFiltro || tipoFiltro ? 'Prueba con otra búsqueda o quita los filtros.' : 'Registra tu primer cultivo para comenzar a llevar el seguimiento.'}</p>{!soloPendientes && !eliminaciones.length && !consulta && !estadoFiltro && !tipoFiltro && <Link to="/app/cultivos/nuevo"><BaseButton>Registrar mi primer cultivo</BaseButton></Link>}</BaseCard>}
+    {estado === 'error' && <AlertMessage title="No se pudieron cargar tus cultivos" tone="danger">{errorLectura} <BaseButton variant="secondary" onClick={() => cargar()}>Reintentar</BaseButton></AlertMessage>}
+    {lecturaLocal && <p className="muted">Mostrando las copias disponibles en este dispositivo; la lista puede ser parcial.</p>}
+     {estado === 'listo' && totalVisible === 0 && <BaseCard className="crop-empty"><h2>{soloPendientes ? 'No hay cambios pendientes' : eliminaciones.length ? 'Cultivo eliminado' : consulta || estadoFiltro || tipoFiltro ? 'No encontramos resultados' : 'Aún no tienes cultivos'}</h2><p className="muted">{soloPendientes ? 'Los cultivos que guardes sin conexión aparecerán aquí.' : eliminaciones.length ? 'La lista se actualizará al terminar la operación.' : consulta || estadoFiltro || tipoFiltro ? 'Prueba con otra búsqueda o quita los filtros.' : 'Registra tu primer cultivo para comenzar a llevar el seguimiento.'}</p>{!soloPendientes && !eliminaciones.length && !consulta && !estadoFiltro && !tipoFiltro && <BaseButton to="/app/cultivos/nuevo">Registrar mi primer cultivo</BaseButton>}</BaseCard>}
     {estado === 'listo' && elementosVisibles.length > 0 && <>
       <div className="crop-grid">{elementosVisibles.map((crop) => <Link className="crop-link" to={`/app/cultivos/${crop.id}`} key={crop.id}>
         <BaseCard className="crop-card">

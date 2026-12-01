@@ -1,8 +1,9 @@
 import { solicitarAutenticada } from './autenticacion.js'
-import { limpiarSesion } from './sesion.js'
+import { limpiarSesion, obtenerSesion } from './sesion.js'
 
 // El cierre local no espera indefinidamente a una conexión lenta.
 export async function cerrarSesion() {
+  const original = obtenerSesion()
   const controller = new AbortController()
   let timeout
   let confirmado = false
@@ -16,7 +17,7 @@ export async function cerrarSesion() {
     // Un error no significa que el servidor haya revocado la sesión.
   } finally {
     clearTimeout(timeout)
-    limpiarSesion()
+    if (!original || String(obtenerSesion()?.usuario?.id) === String(original.usuario.id)) limpiarSesion()
   }
   return { confirmado }
 }

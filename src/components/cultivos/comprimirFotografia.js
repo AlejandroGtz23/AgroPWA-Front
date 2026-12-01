@@ -1,31 +1,6 @@
-const tamanoObjetivo = 1024 * 1024
+import { leerFotografia, MAX_SALIDA_FOTO } from './validarFotografia.js'
 
-function cargarImagen(archivo) {
-  if (typeof createImageBitmap === 'function') {
-    return createImageBitmap(archivo).then((bitmap) => ({
-      imagen: bitmap,
-      ancho: bitmap.width,
-      alto: bitmap.height,
-      liberar: () => bitmap.close(),
-    }))
-  }
-
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(archivo)
-    const imagen = new Image()
-    imagen.onload = () => resolve({
-      imagen,
-      ancho: imagen.naturalWidth,
-      alto: imagen.naturalHeight,
-      liberar: () => URL.revokeObjectURL(url),
-    })
-    imagen.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('No se pudo leer la imagen seleccionada.'))
-    }
-    imagen.src = url
-  })
-}
+const tamanoObjetivo = MAX_SALIDA_FOTO
 
 function convertirCanvas(canvas, tipo, calidad) {
   return new Promise((resolve, reject) => {
@@ -37,10 +12,9 @@ function convertirCanvas(canvas, tipo, calidad) {
 }
 
 export async function comprimirFotografia(archivo) {
-  if (archivo.size <= tamanoObjetivo) return archivo
-
-  const { imagen, ancho, alto, liberar } = await cargarImagen(archivo)
+  const { imagen, ancho, alto, liberar } = await leerFotografia(archivo)
   try {
+    if (archivo.size <= tamanoObjetivo) return archivo
     const escalaInicial = Math.min(1, 2400 / Math.max(ancho, alto))
     let anchoCanvas = Math.max(1, Math.round(ancho * escalaInicial))
     let altoCanvas = Math.max(1, Math.round(alto * escalaInicial))
@@ -62,7 +36,7 @@ export async function comprimirFotografia(archivo) {
       altoCanvas = Math.max(1, Math.round(altoCanvas * 0.8))
     }
 
-    if (!comprimida || comprimida.size > tamanoObjetivo) {
+    if (!comprimida?.size || comprimida.size > tamanoObjetivo) {
       throw new Error('No se pudo comprimir la fotografía al tamaño requerido. Elige una imagen más pequeña.')
     }
 
