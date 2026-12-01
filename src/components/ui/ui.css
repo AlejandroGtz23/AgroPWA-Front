@@ -8,7 +8,7 @@
   transition: transform 160ms ease, background 160ms ease;
 }
 .base-button:hover { transform: translateY(-1px); }
-.base-button:focus-visible { outline: 3px solid rgb(31 122 77 / 25%); outline-offset: 2px; }
+.base-button:focus-visible { outline: 3px solid #0b5a39; outline-offset: 3px; }
 .base-button--primary { color: white; background: var(--color-primary-600); }
 .base-button--secondary { color: var(--color-primary-600); background: white; border-color: var(--color-primary-600); }
 .base-button--ghost { color: var(--color-text-muted); background: transparent; border-color: var(--color-border); }
