@@ -53,6 +53,7 @@ export default function RecoveryRequestPage() {
   return (
     <AuthShell title="Recupera el acceso a tu cuenta.">
       <BaseCard className="auth-card stack">
+        <Link className="auth-back" to="/login"><span aria-hidden="true">←</span> Volver a iniciar sesión</Link>
         <span className="eyebrow">Recuperar contraseña</span>
         <h1>Te ayudamos a volver a entrar</h1>
         <p className="muted">Escribe el correo que usas en Agro. Te indicaremos cómo continuar.</p>
@@ -87,7 +88,6 @@ export default function RecoveryRequestPage() {
             <BaseButton type="submit" disabled={enviando || !online} aria-busy={enviando}>
               {enviando ? 'Enviando solicitud…' : 'Enviar instrucciones'}
             </BaseButton>
-            <Link to="/login">Volver a iniciar sesión</Link>
           </form>
         )}
       </BaseCard>
