@@ -37,6 +37,7 @@ export default function ProfilePage() {
   const [errorContrasena, setErrorContrasena] = useState('')
   const [mensajeContrasena, setMensajeContrasena] = useState('')
   const [errores, setErrores] = useState({})
+  const [erroresContrasena, setErroresContrasena] = useState({})
   const [contrasenas, setContrasenas] = useState({ actual: '', nueva: '', confirmar: '' })
   const nombreCompleto = useMemo(
     () => [perfil.nombre, perfil.apellidoPaterno, perfil.apellidoMaterno].filter(Boolean).join(' '),
@@ -117,9 +118,13 @@ export default function ProfilePage() {
     event.preventDefault()
     setErrorContrasena('')
     setMensajeContrasena('')
-    if (!contrasenas.actual) { setErrorContrasena('Escribe tu contraseña actual para confirmar el cambio.'); return }
-    if (contrasenas.nueva.length < 8) { setErrorContrasena('La nueva contraseña debe tener al menos 8 caracteres.'); return }
-    if (contrasenas.nueva !== contrasenas.confirmar) { setErrorContrasena('La nueva contraseña y su confirmación no coinciden.'); return }
+    const nuevosErrores = {
+      actual: !contrasenas.actual ? 'Escribe tu contraseña actual para confirmar el cambio.' : '',
+      nueva: contrasenas.nueva.length < 8 ? 'La nueva contraseña debe tener al menos 8 caracteres.' : '',
+      confirmar: contrasenas.nueva !== contrasenas.confirmar ? 'La nueva contraseña y su confirmación no coinciden.' : '',
+    }
+    setErroresContrasena(nuevosErrores)
+    if (Object.values(nuevosErrores).some(Boolean)) return
 
     setCambiandoContrasena(true)
     try {
@@ -179,9 +184,9 @@ export default function ProfilePage() {
           <BaseCard className="stack">
             <div><h2>Cambiar contraseña</h2><p className="muted">Confirma tu contraseña actual y crea una nueva de al menos 8 caracteres.</p></div>
             <form className="form-grid" onSubmit={guardarContrasena} noValidate>
-              <BaseField id="contrasena-actual" label="Contraseña actual" type="password" autoComplete="current-password" value={contrasenas.actual} onChange={(event) => setContrasenas((actual) => ({ ...actual, actual: event.target.value }))} required disabled={cambiandoContrasena} />
-              <BaseField id="contrasena-nueva" label="Nueva contraseña" type="password" autoComplete="new-password" value={contrasenas.nueva} onChange={(event) => setContrasenas((actual) => ({ ...actual, nueva: event.target.value }))} required disabled={cambiandoContrasena} />
-              <BaseField id="contrasena-confirmar" label="Confirmar nueva contraseña" type="password" autoComplete="new-password" value={contrasenas.confirmar} onChange={(event) => setContrasenas((actual) => ({ ...actual, confirmar: event.target.value }))} required disabled={cambiandoContrasena} />
+              <BaseField id="contrasena-actual" label="Contraseña actual" type="password" autoComplete="current-password" value={contrasenas.actual} error={erroresContrasena.actual} onChange={(event) => { setContrasenas((actual) => ({ ...actual, actual: event.target.value })); setErroresContrasena((actual) => ({ ...actual, actual: '' })) }} required disabled={cambiandoContrasena} />
+              <BaseField id="contrasena-nueva" label="Nueva contraseña" type="password" autoComplete="new-password" value={contrasenas.nueva} error={erroresContrasena.nueva} onChange={(event) => { setContrasenas((actual) => ({ ...actual, nueva: event.target.value })); setErroresContrasena((actual) => ({ ...actual, nueva: event.target.value.length >= 8 ? '' : actual.nueva })) }} required disabled={cambiandoContrasena} />
+              <BaseField id="contrasena-confirmar" label="Confirmar nueva contraseña" type="password" autoComplete="new-password" value={contrasenas.confirmar} error={erroresContrasena.confirmar} onChange={(event) => { setContrasenas((actual) => ({ ...actual, confirmar: event.target.value })); setErroresContrasena((actual) => ({ ...actual, confirmar: event.target.value === contrasenas.nueva ? '' : actual.confirmar })) }} required disabled={cambiandoContrasena} />
               {errorContrasena && <AlertMessage title="No se pudo cambiar la contraseña" tone="danger">{errorContrasena}</AlertMessage>}
               {mensajeContrasena && <AlertMessage title="Contraseña actualizada" tone="info">{mensajeContrasena}</AlertMessage>}
               <div className="row"><BaseButton type="submit" disabled={cambiandoContrasena} aria-busy={cambiandoContrasena}>{cambiandoContrasena ? 'Actualizando…' : 'Cambiar contraseña'}</BaseButton></div>

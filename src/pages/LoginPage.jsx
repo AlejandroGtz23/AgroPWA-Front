@@ -79,5 +79,5 @@ export default function LoginPage() {
 }
 
 export function AuthShell({ title, children, className = '' }) {
-  return <main className={`auth-page ${className}`}><aside className="auth-page__aside"><Link className="brand" to="/"><span className="brand__mark" />AGRO</Link><h1>{title}</h1><p>Organiza y consulta la información de tus cultivos.</p></aside><section className="auth-page__form">{children}</section></main>
+  return <main className={`auth-page ${className}`}><aside className="auth-page__aside"><Link className="brand" to="/"><span className="brand__mark" />AGRO</Link><p className="auth-page__aside-title">{title}</p><p>Organiza y consulta la información de tus cultivos.</p></aside><section className="auth-page__form">{children}</section></main>
 }
