@@ -14,6 +14,7 @@ import ActivityFormPage from './pages/ActivityFormPage'
 import PhotosPage from './pages/PhotosPage'
 import SyncPage from './pages/SyncPage'
 import ProfilePage from './pages/ProfilePage'
+import HelpPage from './pages/HelpPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RecoveryRequestPage from './pages/RecoveryRequestPage'
 import PasswordResetPage from './pages/PasswordResetPage'
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="actividades/:activityId/fotos" element={<PhotosPage />} />
           <Route path="sincronizacion" element={<SyncPage />} />
           <Route path="perfil" element={<ProfilePage />} />
+          <Route path="ayuda" element={<HelpPage />} />
         </Route>
       </Route>
 
