@@ -13,7 +13,10 @@ const inicial = { nombre: '', correo: '', asunto: '', mensaje: '' }
 
 const camposApi = { Nombre: 'nombre', Correo: 'correo', Asunto: 'asunto', Mensaje: 'mensaje' }
 
-export default function FormularioContacto() {
+export default function FormularioContacto({
+  titulo = '¿Tienes dudas o sugerencias?',
+  descripcion = 'Escríbenos y con gusto te ayudamos a empezar.',
+}) {
   const online = useOnlineStatus()
   const [form, setForm] = useState(inicial)
   const [errors, setErrors] = useState({})
@@ -67,8 +70,8 @@ export default function FormularioContacto() {
   return <div className="contact-section__grid">
     <div className="contact-section__info">
       <span className="eyebrow">CONTÁCTANOS</span>
-      <h2>¿Tienes dudas o sugerencias?</h2>
-      <p>Escríbenos y con gusto te ayudamos a empezar.</p>
+      <h2>{titulo}</h2>
+      <p>{descripcion}</p>
       <dl className="contact-details">
         <div><dt><span aria-hidden="true">⌖</span> Ubicación</dt><dd>Tula de Allende, Hidalgo, México</dd></div>
         <div><dt><span aria-hidden="true">◷</span> Horario de atención</dt><dd>Lunes a viernes, 9:00 – 17:00</dd></div>
