@@ -68,6 +68,7 @@ export default function PasswordResetPage() {
   return (
     <AuthShell title="Crea una contraseña nueva y segura.">
       <BaseCard className="auth-card stack">
+        <Link className="auth-back" to="/login"><span aria-hidden="true">←</span> Volver a iniciar sesión</Link>
         <span className="eyebrow">Restablecer contraseña</span>
         <h1>Elige una contraseña nueva</h1>
         {!token || enlaceInvalido ? (
@@ -75,7 +76,9 @@ export default function PasswordResetPage() {
             <AlertMessage title="Este enlace no está disponible" tone="warning">
               {error || 'El enlace no incluye un código válido. Solicita uno nuevo para continuar.'}
             </AlertMessage>
-            <BaseButton to="/recuperar">Solicitar otro enlace</BaseButton>
+            <div className="form-actions">
+              <BaseButton to="/recuperar">Solicitar otro enlace</BaseButton>
+            </div>
           </>
         ) : (
           <form className="form-grid" onSubmit={submit} {...feedback.formProps} noValidate>
@@ -109,7 +112,6 @@ export default function PasswordResetPage() {
             <BaseButton type="submit" disabled={guardando || !online} aria-busy={guardando}>
               {guardando ? 'Actualizando contraseña…' : 'Guardar contraseña nueva'}
             </BaseButton>
-            <Link to="/login">Volver a iniciar sesión</Link>
           </form>
         )}
       </BaseCard>
