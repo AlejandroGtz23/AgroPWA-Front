@@ -122,6 +122,34 @@ try {
     }
   }
   await medir(['/', '/login?acceso=1', '/registro', '/recuperar', '/restablecer', '/no-existe'])
+  for (const width of [320, 360, 390]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false })
+    await ir('/')
+    const accesos = await evaluar(`(() => {
+      const marca = document.querySelector('.public-nav > .brand').getBoundingClientRect();
+      const login = document.querySelector('.public-nav__action--login').getBoundingClientRect();
+      const registro = document.querySelector('.public-nav__action--register').getBoundingClientRect();
+      return {
+        marcaTop: marca.top, loginTop: login.top, registroTop: registro.top,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        overflowItems: [...document.querySelectorAll('.public-nav, .public-nav *')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
+        }).map((e) => ({ tag: e.tagName, className: e.className?.baseVal || e.className, left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right, width: e.getBoundingClientRect().width })),
+        loginLabel: document.querySelector('.public-nav__action--login').innerText.trim(),
+        registerLabel: document.querySelector('.public-nav__action--register').innerText.trim(),
+        loginAccessibleName: document.querySelector('.public-nav__action--login').getAttribute('aria-label'),
+        registerAccessibleName: document.querySelector('.public-nav__action--register').getAttribute('aria-label'),
+      };
+    })()`)
+    assert.equal(accesos.overflow, false, `landing con desbordamiento @${width}: ${JSON.stringify(accesos.overflowItems)}`)
+    assert.ok(Math.abs(accesos.marcaTop - accesos.loginTop) < 12, `login no está en la fila superior @${width}`)
+    assert.ok(Math.abs(accesos.loginTop - accesos.registroTop) < 4, `accesos desalineados @${width}`)
+    assert.ok(['Iniciar sesión', 'Entrar'].includes(accesos.loginLabel))
+    assert.ok(['Crear cuenta', 'Registro'].includes(accesos.registerLabel))
+    assert.equal(accesos.loginAccessibleName, 'Iniciar sesión')
+    assert.equal(accesos.registerAccessibleName, 'Crear cuenta')
+  }
   for (const width of [390, 1440]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 950, deviceScaleFactor: 1, mobile: false })
     await verificarValidacionesPublicas({ evaluar, esperar, ir, cdp })
@@ -158,17 +186,24 @@ try {
   await esperar("document.body.textContent.includes('Perfil actualizado y verificado')")
   assert.equal(await evaluar("window.__apiCalls.filter(c => c.path === '/api/perfil' && c.method === 'PUT').length"), puts, 'Recuperar lectura no repite PUT')
   await ir('/app')
-  await evaluar("[...document.querySelectorAll('button')].find(e => e.getAttribute('aria-label') === 'Ocultar menú').click()")
-  await esperar("!document.querySelector('aside.sidebar')")
-  assert.equal(await evaluar("document.activeElement.textContent"), 'Mostrar menú')
+  await evaluar("[...document.querySelectorAll('button')].find(e => e.getAttribute('aria-label') === 'Contraer navegación').click()")
+  await esperar("getComputedStyle(document.querySelector('aside.sidebar')).display === 'none'")
+  assert.equal(await evaluar("document.activeElement.getAttribute('aria-label')"), 'Mostrar navegación')
+  assert.equal(await evaluar("[...document.querySelectorAll('button')].some(e => e.textContent.trim() === '×')"), false)
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
   await pausa(100)
-  await evaluar("[...document.querySelectorAll('button')].find(e => e.textContent === 'Menú').click()")
+  await evaluar("[...document.querySelectorAll('button')].find(e => e.getAttribute('aria-label') === 'Abrir navegación').click()")
   await esperar("Boolean(document.querySelector('dialog[open]'))")
+  assert.equal(await evaluar("[...document.querySelectorAll('button')].find(e => e.getAttribute('aria-label') === 'Abrir navegación').getAttribute('aria-expanded')"), 'true')
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await esperar("!document.querySelector('dialog[open]')")
-  assert.equal(await evaluar("document.activeElement.textContent"), 'Menú')
+  assert.equal(await evaluar("document.activeElement.getAttribute('aria-label')"), 'Abrir navegación')
+  await evaluar("[...document.querySelectorAll('button')].find(e => e.getAttribute('aria-label') === 'Abrir navegación').click()")
+  await esperar("Boolean(document.querySelector('dialog[open]'))")
+  await evaluar("document.querySelector('dialog .sidebar nav a[href=\"/app/cultivos\"]').click()")
+  await esperar("!document.querySelector('dialog[open]') && location.pathname === '/app/cultivos'")
+  await ir('/app')
   const offline = await evaluar(`(async () => {
     const { guardarCambioOffline, listarColaOffline, obtenerDetalleCultivoOffline, cachearDetalleCultivo, guardarCatalogoOffline } = await import('/src/storage/offlineData.js');
     const { STORE_NAMES, obtenerRegistrosUsuario, modificarDatosUsuario } = await import('/src/storage/agroDb.js');

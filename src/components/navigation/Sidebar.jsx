@@ -2,23 +2,23 @@ import { NavLink } from 'react-router-dom'
 import CerrarSesion from './CerrarSesion'
 import './navigation.css'
 import InstallAppButton from '../pwa/InstallAppButton'
-import BaseButton from '../ui/BaseButton'
+import Icon from '../ui/Icon'
 
 const links = [
-  ['Inicio', '/app'],
-  ['Mis cultivos', '/app/cultivos'],
-  ['Sincronización', '/app/sincronizacion'],
-  ['Perfil', '/app/perfil'],
+  ['Inicio', '/app', 'home'],
+  ['Mis cultivos', '/app/cultivos', 'crops'],
+  ['Sincronización', '/app/sincronizacion', 'sync'],
+  ['Perfil', '/app/perfil', 'profile'],
 ]
 
-export default function Sidebar({ onOcultar, onDestino, drawer = false }) {
+export default function Sidebar({ onDestino, drawer = false }) {
   return (
     <aside id="menu-principal" className={`sidebar${drawer ? ' sidebar--drawer' : ''}`}>
-      <div className="sidebar__brand"><NavLink to="/app" className="brand" onClick={onDestino}><span className="brand__mark" />AGRO</NavLink><BaseButton variant="ghost" onClick={onOcultar} aria-label={drawer ? 'Cerrar menú' : 'Ocultar menú'} aria-expanded="true" aria-controls="menu-principal">×</BaseButton></div>
+      <div className="sidebar__brand"><NavLink to="/app" className="brand" onClick={onDestino}><span className="brand__mark" />AGRO</NavLink></div>
       <nav aria-label="Navegación principal">
-        {links.map(([label, to]) => <NavLink key={to} to={to} end={to === '/app'} onClick={onDestino}>{label}</NavLink>)}
+        {links.map(([label, to, icon]) => <NavLink key={to} to={to} end={to === '/app'} onClick={onDestino}><Icon name={icon} /><span>{label}</span></NavLink>)}
       </nav>
-      <section className="sidebar__help"><h2>Aplicación y ayuda</h2><InstallAppButton /><NavLink to="/app/ayuda" onClick={onDestino}>Ayuda y soporte</NavLink></section>
+      <section className="sidebar__help"><h2>Aplicación y ayuda</h2><InstallAppButton /><NavLink to="/app/ayuda" onClick={onDestino}><Icon name="help" /><span>Ayuda y soporte</span></NavLink></section>
       <div className="sidebar__account"><h2>Cuenta</h2><CerrarSesion onDestino={onDestino} /></div>
       <small>Agro · Gestión de cultivos</small>
     </aside>

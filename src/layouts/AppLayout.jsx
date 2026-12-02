@@ -4,6 +4,7 @@ import Sidebar from '../components/navigation/Sidebar'
 import BottomNav from '../components/navigation/BottomNav'
 import ConnectionStatus from '../components/ui/ConnectionStatus'
 import BaseButton from '../components/ui/BaseButton'
+import Icon from '../components/ui/Icon'
 import { obtenerSesion } from '../auth/sesion'
 import { sincronizarCola } from '../storage/syncService'
 
@@ -45,14 +46,33 @@ export default function AppLayout() {
     window.addEventListener('online', sync)
     return () => window.removeEventListener('online', sync)
   }, [])
-  function cerrar() { setAbierto(false); disparador.current?.focus() }
-  function ocultar() { setOculto(true); requestAnimationFrame(() => disparador.current?.focus()) }
+  function cerrar() {
+    setAbierto(false)
+    requestAnimationFrame(() => disparador.current?.focus())
+  }
+  function alternarNavegacion() {
+    if (mobile) setAbierto(true)
+    else {
+      setOculto((actual) => !actual)
+      requestAnimationFrame(() => disparador.current?.focus())
+    }
+  }
   return <div className={`app-layout${oculto ? ' app-layout--menu-hidden' : ''}`}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
-    {!mobile && !oculto && <Sidebar onOcultar={ocultar} />}
+    {!mobile && <Sidebar />}
     <div className="app-content">
       <header className="app-header">
-        {(mobile || oculto) && <BaseButton ref={disparador} variant="secondary" aria-expanded={mobile ? abierto : !oculto} aria-controls="menu-principal" onClick={() => mobile ? setAbierto(true) : setOculto(false)}>{mobile ? 'Menú' : 'Mostrar menú'}</BaseButton>}
+        <BaseButton
+          ref={disparador}
+          className="app-header__menu-button"
+          variant="ghost"
+          aria-label={mobile ? 'Abrir navegación' : oculto ? 'Mostrar navegación' : 'Contraer navegación'}
+          aria-expanded={mobile ? abierto : !oculto}
+          aria-controls="menu-principal"
+          onClick={alternarNavegacion}
+        >
+          <Icon name={mobile ? 'menu' : oculto ? 'panelOpen' : 'panelClose'} size={22} />
+        </BaseButton>
         <span className="brand">AGRO</span>
       </header>
       <main id="contenido" tabIndex={-1}><ConnectionStatus /><Outlet /></main>
