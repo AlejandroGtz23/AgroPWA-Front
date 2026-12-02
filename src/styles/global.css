@@ -750,3 +750,67 @@ img { max-width: 100%; }
   .help-support .contact-section__grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
   .help-support .contact-section__info h2 { font-size: var(--font-size-lg); }
 }
+
+/* Public access stays on one compact row on mobile and in standalone mode. */
+.public-nav { flex-wrap: nowrap; }
+.public-nav__links { display: flex; flex: 0 1 auto; width: auto; gap: clamp(0.25rem, 1.5vw, var(--space-3)); }
+.public-nav__links > a,
+.public-nav__links > .install-app { width: auto; }
+.public-nav .public-nav__links > .public-nav__action--login { display: inline-flex; }
+.public-nav__action--login,
+.public-nav__action--register {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.public-nav__action--login svg,
+.public-nav__action--register svg { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; }
+.public-nav__label-short { display: none; }
+.public-nav__action--register .base-button { width: auto; }
+.public-nav__links .install-app--compact { flex: 0 0 auto; }
+.public-nav__links .install-app--compact > .base-button { width: auto; min-width: 2.875rem; min-height: 2.875rem; padding: 0.5rem; }
+.public-nav__links .install-app--compact > .base-button span { display: inline; }
+
+@media (max-width: 800px) {
+  .public-nav {
+    height: 4.25rem;
+    min-height: 4.25rem;
+    padding-block: 0.35rem;
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+    gap: 0.25rem;
+  }
+  .public-nav > .brand { flex: 0 0 auto; gap: 0.35rem; font-size: 1rem; white-space: nowrap; }
+  .public-nav .brand__mark { width: 1.65rem; }
+  .public-nav__links { flex: 0 0 auto; gap: 0.25rem; }
+  .public-nav__action--login,
+  .public-nav__action--register {
+    min-height: 2.75rem;
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
+    font-size: clamp(0.68rem, 2.8vw, 0.8rem);
+  }
+  .public-nav__action--login svg,
+  .public-nav__action--register svg { width: 1rem; height: 1rem; }
+  .public-nav__links .install-app--compact > .base-button { min-width: 2.75rem; min-height: 2.75rem; padding: 0.4rem; }
+  .public-nav__links .install-app--compact > .base-button span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .public-nav__links .install-app__instructions,
+  .public-nav__links .install-app__feedback { right: 0; }
+}
+@media (max-width: 400px) {
+  .public-nav { padding-inline: max(0.375rem, env(safe-area-inset-left)) max(0.375rem, env(safe-area-inset-right)); }
+  .public-nav > .brand { gap: 0.25rem; font-size: 0.9rem; }
+  .public-nav .brand__mark { width: 1.45rem; }
+  .public-nav__links { gap: 0.125rem; }
+  .public-nav__action--login,
+  .public-nav__action--register { gap: 0.2rem; padding-inline: 0.3rem; font-size: 0.68rem; }
+  .public-nav__links .install-app--compact > .base-button { min-width: 2.625rem; }
+  .public-nav__label-full { display: none; }
+  .public-nav__label-short { display: inline; }
+}
