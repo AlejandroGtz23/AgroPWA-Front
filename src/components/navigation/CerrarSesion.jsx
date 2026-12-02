@@ -5,6 +5,7 @@ import { contarRegistrosEnCola } from '../../storage/agroDb'
 import { obtenerSesion } from '../../auth/sesion'
 import AlertMessage from '../ui/AlertMessage'
 import BaseButton from '../ui/BaseButton'
+import Icon from '../ui/Icon'
 
 export default function CerrarSesion({ className = '', onDestino }) {
   const navigate = useNavigate()
@@ -39,7 +40,7 @@ export default function CerrarSesion({ className = '', onDestino }) {
     {pendientes !== null ? <AlertMessage title={`Tienes ${pendientes} registros sin sincronizar`} tone="warning">
       <span>Los registros se conservarán en este dispositivo asociados a esta cuenta. Puedes sincronizarlos antes de volver a iniciar sesión.</span>
       <span className="cerrar-sesion__acciones"><BaseButton variant="secondary" to="/app/sincronizacion" onClick={onDestino}>Ver sincronización</BaseButton><BaseButton variant="secondary" disabled={ocupado} onClick={salir}>Cerrar y conservar pendientes</BaseButton><BaseButton variant="secondary" onClick={() => setPendientes(null)}>Cancelar</BaseButton></span>
-    </AlertMessage> : <BaseButton variant="secondary" onClick={comprobar} disabled={ocupado}>{ocupado ? 'Cerrando sesión…' : 'Cerrar sesión'}</BaseButton>}
+    </AlertMessage> : <BaseButton variant="secondary" onClick={comprobar} disabled={ocupado}><Icon name="logout" />{ocupado ? 'Cerrando sesión…' : 'Cerrar sesión'}</BaseButton>}
     {error && <AlertMessage title="No se pudo cerrar sesión" tone="danger">{error}</AlertMessage>}
     {error && <BaseButton variant="secondary" disabled={ocupado} onClick={salir}>Cerrar acceso local y conservar datos</BaseButton>}
   </div>

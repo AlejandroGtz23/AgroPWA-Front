@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import BaseButton from '../components/ui/BaseButton'
 import AlertMessage from '../components/ui/AlertMessage'
+import Icon from '../components/ui/Icon'
 import FormularioContacto from '../components/contacto/FormularioContacto'
 import InstallAppButton from '../components/pwa/InstallAppButton'
 import useMediaQuery from '../hooks/useMediaQuery'
@@ -44,9 +45,9 @@ export default function LandingPage() {
       <header className="public-nav">
         <Link className="brand" to="/"><span className="brand__mark" />AGRO</Link>
         <nav className="public-nav__links" aria-label="Acceso">
-          <Link className="public-nav__action public-nav__action--login" to="/login">Iniciar sesión</Link>
-          <InstallAppButton />
-          <BaseButton className="public-nav__action public-nav__action--register" to="/registro">Crear cuenta</BaseButton>
+          <Link className="public-nav__action public-nav__action--login" to="/login" aria-label="Iniciar sesión"><Icon name="login" /><span className="public-nav__label-full">Iniciar sesión</span><span className="public-nav__label-short">Entrar</span></Link>
+          <InstallAppButton compact />
+          <BaseButton className="public-nav__action public-nav__action--register" to="/registro" aria-label="Crear cuenta"><Icon name="register" /><span className="public-nav__label-full">Crear cuenta</span><span className="public-nav__label-short">Registro</span></BaseButton>
         </nav>
       </header>
       <main>
