@@ -1,6 +1,7 @@
 # Spec · Sidebar, sincronización, instalación PWA y calidad con SonarCloud
 
 **Estado:** implementado localmente el 2026-12-03; pendiente validación visual/E2E con API y publicación autorizada.
+**Decisión vigente posterior:** se conserva **Sonar way**, asignada al proyecto, porque el plan no permite asociar la gate personalizada. Su cobertura mínima en código nuevo es 80 %, no 100 %. Las referencias al objetivo y la gate de 100 % en esta spec describen el acuerdo original y quedan sustituidas por esta decisión.
 **Rama verificada al generar la spec:** `Sprint9_Alejandro_Offline`.
 **Objetivo:** reorganizar la navegación autenticada, hacer visible el estado de sincronización, sustituir las instrucciones de instalación por un modal accesible y establecer una puerta de calidad automatizada con SonarCloud, sin alterar contratos de API ni la lógica offline existente.
 **Referencias visuales:** `stitch_redise_o_pwa_ui_ux_responsivo/sincronizaci_n_escritorio/code.html`, `sincronizaci_n_m_vil/code.html` y `c_mo_instalar_agro_modal/code.html`.
@@ -266,6 +267,7 @@ Para que SonarCloud reciba cobertura hace falta generar `coverage/lcov.info`.
 
 - Añadir `.github/workflows/sonarcloud.yml`, sin modificar ni duplicar el workflow de Azure Static Web Apps.
 - Disparadores: `push` a `main`, `develop`, `release` y ramas `Sprint*`; `pull_request` para PRs.
+- Por las restricciones del plan Free, build y pruebas se ejecutan en todos esos eventos, pero el escaneo solo en pushes a `main` y PR cuyo destino sea `main`. En los demás eventos se omite y un job exitoso no implica una gate SonarCloud aprobada. Los PR de forks no reciben normalmente `SONAR_TOKEN`; requieren una solución segura específica.
 - Pasos:
   1. `actions/checkout` con `fetch-depth: 0`.
   2. `actions/setup-node` con Node 20.x y caché de npm.
@@ -273,7 +275,7 @@ Para que SonarCloud reciba cobertura hace falta generar `coverage/lcov.info`.
   4. `npm run build`.
   5. `npm run test:coverage` (pruebas de lógica con `c8` y componentes con Vitest).
   6. `SonarSource/sonarqube-scan-action@v7` con `SONAR_TOKEN`.
-- El job debe fallar si la quality gate no pasa.
+- Cuando se ejecuta el escaneo, el job debe fallar si la quality gate no pasa.
 - Permisos mínimos: lectura de contenidos y de pull requests; el token de GitHub se usa para la decoración del PR.
 - Añadir el badge de SonarCloud al `README.md` una vez exista el proyecto.
 - Proteger la rama de integración para requerir el check de SonarCloud cuando el equipo lo autorice.
@@ -381,8 +383,8 @@ Para que SonarCloud reciba cobertura hace falta generar `coverage/lcov.info`.
 
 20. `sonar-project.properties` y el workflow existen y no contienen secretos.
 21. El workflow ejecuta instalación, build, pruebas y análisis; falla si la quality gate no pasa.
-22. La cobertura LCOV se publica en SonarCloud y cubre el 100 % del código nuevo.
-23. La quality gate «AgroPWA 100» está definida y documentada.
+22. La cobertura LCOV se publica en SonarCloud y cumple las condiciones aplicables de Sonar way.
+23. La quality gate «Sonar way» está asignada y documentada.
 24. El badge de SonarCloud está en el README.
 25. El workflow de Azure no se modifica ni se duplica.
 
@@ -390,7 +392,7 @@ Para que SonarCloud reciba cobertura hace falta generar `coverage/lcov.info`.
 
 26. `npm run build` finaliza correctamente.
 27. `npm test` (o `node --test`) finaliza correctamente.
-28. `npm run test:coverage` genera `coverage/lcov.info` y `coverage-ui/lcov.info` con el 100 % del código nuevo cubierto.
+28. `npm run test:coverage` genera `coverage/lcov.info` y `coverage-ui/lcov.info`; la cobertura de código nuevo se verifica en SonarCloud.
 29. `git diff --check` no reporta errores.
 30. La regresión de Chrome se amplía para cubrir navegación, spinner y modal, sin desbordamientos ni excepciones.
 
@@ -431,7 +433,7 @@ Cada fase debe cerrarse con build y pruebas antes de pasar a la siguiente. La fa
 - `npm test`: 86/86 pruebas de lógica correctas.
 - `npm run test:coverage`: `coverage/lcov.info` generado con `c8`; Vitest ejecutó 14/14 pruebas de componentes y generó `coverage-ui/lcov.info`.
 - `git diff --check`: sin errores; solo avisos de normalización LF/CRLF de Git.
-- Pendiente de verificación real: Chrome en 390/1440 px, Safari/iPhone, instalación PWA, API/E2E y la quality gate de SonarCloud. El entorno local usado fue Node 24.16.0; CI apunta a Node 20.x.
+- Chrome con dobles de API: 180 mediciones, sin desbordamientos ni errores. Pendientes Safari/iPhone, instalación PWA, API/E2E y la quality gate de SonarCloud. El entorno local usado fue Node 24.16.0; CI completó instalación, build y cobertura en Node 20.x.
 
 ### Comprobaciones específicas
 
@@ -528,6 +530,7 @@ jobs:
       - run: npm run build
       - run: npm run test:coverage
       - name: SonarCloud scan
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')
         uses: SonarSource/sonarqube-scan-action@v7
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -535,15 +538,12 @@ jobs:
 
 ### Pasos manuales en SonarCloud
 
-1. Entrar con la cuenta de GitHub `AlejandroGtz23` y autorizar el repositorio.
-2. Confirmar la organización `alejandrogtz23` (o crearla si no existe).
-3. Crear el proyecto `AlejandroGtz23_AgroPWA-Front` y verificar el `projectKey` exacto.
-4. Desactivar «Automatic Analysis» si se usará CI.
-5. Crear la quality gate **AgroPWA 100** con las condiciones de la sección 3.5, incluida cobertura de código nuevo al 100 %.
-6. Marcar la gate como predeterminada del proyecto.
-7. Añadir `SONAR_TOKEN` en GitHub → Settings → Secrets and variables → Actions.
-8. Ejecutar el workflow y revisar el primer análisis.
-9. Añadir el badge al README y, cuando se autorice, exigir el check en la rama de integración.
+1. Organización `alejandrogtz23` y proyecto `AlejandroGtz23_AgroPWA-Front`: existentes.
+2. Gate asignada: **Sonar way**; el plan actual no permite asociar la gate personalizada.
+3. Comprobar que «Automatic Analysis» esté desactivado si se usa CI.
+4. `SONAR_TOKEN` está configurado en GitHub → Settings → Secrets and variables → Actions.
+5. Ejecutar el workflow en un evento compatible y revisar el análisis, la cobertura y la gate.
+6. El badge está en README; exigir el check en la rama de integración solo con autorización.
 
 ---
 
@@ -560,7 +560,7 @@ jobs:
 - [x] `npm run build` correcto.
 - [x] `npm test` correcto.
 - [x] Cobertura generada en `coverage/lcov.info` y `coverage-ui/lcov.info`; falta publicar y confirmar la gate en SonarCloud.
-- [ ] SonarCloud con quality gate verde y badge visible (requiere crear el proyecto y añadir `SONAR_TOKEN`).
+- [ ] SonarCloud con quality gate verde y badge visible (el proyecto y `SONAR_TOKEN` existen; falta verificar el análisis en un evento compatible).
 - [x] `git diff --check` correcto.
 - [x] Sin secretos ni cambios al workflow de Azure.
 - [x] `Memoria.md` actualizado con el estado real de la entrega.
