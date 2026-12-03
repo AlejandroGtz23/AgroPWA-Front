@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import RutaProtegida from './auth/RutaProtegida'
 import RestaurarSesion from './auth/RestaurarSesion'
 import AppLayout from './layouts/AppLayout'
+import InstallAppProvider from './components/pwa/InstallAppProvider'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -14,6 +15,7 @@ import ActivityFormPage from './pages/ActivityFormPage'
 import PhotosPage from './pages/PhotosPage'
 import SyncPage from './pages/SyncPage'
 import ProfilePage from './pages/ProfilePage'
+import ParcelsPage from './pages/ParcelsPage'
 import HelpPage from './pages/HelpPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RecoveryRequestPage from './pages/RecoveryRequestPage'
@@ -22,7 +24,7 @@ import SessionAccess from './auth/SessionAccess'
 
 export default function App() {
   return (
-    <SessionAccess><Routes>
+    <SessionAccess><InstallAppProvider><Routes>
       <Route element={<RestaurarSesion />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
@@ -40,6 +42,7 @@ export default function App() {
           <Route path="cultivos/:cropId" element={<CropDetailPage />} />
           <Route path="cultivos/:cropId/actividad" element={<ActivityFormPage />} />
           <Route path="actividades/:activityId/fotos" element={<PhotosPage />} />
+          <Route path="parcelas" element={<ParcelsPage />} />
           <Route path="sincronizacion" element={<SyncPage />} />
           <Route path="perfil" element={<ProfilePage />} />
           <Route path="ayuda" element={<HelpPage />} />
@@ -48,6 +51,6 @@ export default function App() {
 
       <Route path="/inicio" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFoundPage />} />
-    </Routes></SessionAccess>
+    </Routes></InstallAppProvider></SessionAccess>
   )
 }

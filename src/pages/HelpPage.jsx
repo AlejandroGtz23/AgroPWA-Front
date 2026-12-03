@@ -18,7 +18,7 @@ const accesos = [
     texto: 'Consulta si tus cambios están al día o si queda algo pendiente por enviar.',
   },
   {
-    to: '/app/perfil?seccion=parcelas',
+    to: '/app/parcelas',
     icono: '⌖',
     titulo: 'Administrar mis parcelas',
     texto: 'Revisa la información de tus parcelas y mantén tus datos al corriente.',

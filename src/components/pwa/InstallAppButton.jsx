@@ -1,28 +1,24 @@
 import BaseButton from '../ui/BaseButton'
-import AlertMessage from '../ui/AlertMessage'
 import Icon from '../ui/Icon'
-import useInstallPrompt from '../../hooks/useInstallPrompt'
+import { useInstallApp } from './InstallAppProvider'
 
-export default function InstallAppButton({ className = '', compact = false }) {
-  const { installed, canInstall, iosSafari, showInstructions, feedback, install } = useInstallPrompt()
+export default function InstallAppButton({ className = '', compact = false, iconOnly = false, onBeforeOpen }) {
+  const { installed, abierto, abrir } = useInstallApp()
 
   if (installed) return null
 
+  function abrirModal(event) {
+    onBeforeOpen?.()
+    abrir(event.currentTarget)
+  }
+
+  const etiqueta = 'Cómo instalar Agro'
   return (
-    <div className={`install-app${compact ? ' install-app--compact' : ''}${className ? ` ${className}` : ''}`}>
-      <BaseButton variant="secondary" onClick={install} aria-expanded={showInstructions} aria-label={canInstall ? 'Instalar Agro' : 'Cómo instalar Agro'}>
+    <div className={`install-app${compact ? ' install-app--compact' : ''}${iconOnly ? ' install-app--icon' : ''}${className ? ` ${className}` : ''}`}>
+      <BaseButton variant="secondary" onClick={abrirModal} aria-haspopup="dialog" aria-expanded={abierto} aria-label={iconOnly ? etiqueta : undefined}>
         <Icon name="install" />
-        <span> {canInstall ? 'Instalar Agro' : 'Cómo instalar Agro'}</span>
+        {!iconOnly && <span>{etiqueta}</span>}
       </BaseButton>
-      {showInstructions && (
-        <div className="install-app__instructions" role="status">
-          <strong>{iosSafari ? 'Agrega Agro a tu pantalla de inicio' : 'Instala Agro en tu dispositivo'}</strong>
-          <span>{iosSafari
-            ? 'En Safari, toca Compartir y elige «Agregar a pantalla de inicio».'
-            : 'Abre el menú de Chrome o Edge y elige «Instalar Agro» o «Agregar a pantalla de inicio». Si esa opción no aparece, el navegador aún no habilita la instalación para este sitio.'}</span>
-        </div>
-      )}
-      {feedback && <div className="install-app__feedback"><AlertMessage title="Instalación no completada" tone="info">{feedback}</AlertMessage></div>}
     </div>
   )
 }
