@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import AlertMessage from '../components/ui/AlertMessage'
 import BaseButton from '../components/ui/BaseButton'
 import BaseCard from '../components/ui/BaseCard'
+import Spinner from '../components/ui/Spinner'
 import StatusTag from '../components/ui/StatusTag'
 import { obtenerSesion } from '../auth/sesion'
 import { listarColaOffline, obtenerAjusteSync } from '../storage/offlineData'
@@ -92,9 +93,10 @@ export default function SyncPage() {
     <div className="page-heading"><span className="eyebrow">ESTADO DE TUS DATOS</span><h1>Sincronización</h1><p>Administra los cambios guardados en este dispositivo.</p></div>
     <BaseCard className="sync-status-card">
       <div><h2>Cambios locales</h2>{estadoLectura === 'listo' && <p className="muted">{pendientes.length} pendientes · {sincronizados} sincronizados</p>}</div>
-      {estadoLectura === 'cargando' && <p role="status">Leyendo la cola del dispositivo…</p>}
+      {estadoLectura === 'cargando' && <p className="sync-reading" role="status"><Spinner size={16} /><span>Leyendo la cola del dispositivo…</span></p>}
       {estadoLectura === 'error' && <AlertMessage title="No se pudo leer la cola" tone="danger">No podemos confirmar cuántos cambios quedan. No se borraron tus registros. <BaseButton variant="secondary" onClick={cargar}>Reintentar lectura</BaseButton></AlertMessage>}
-      <BaseButton onClick={sincronizar} disabled={!online || busy || estadoLectura !== 'listo' || !pendientes.length}>{busy ? 'Sincronizando…' : 'Sincronizar ahora'}</BaseButton>
+      <BaseButton onClick={sincronizar} disabled={!online || busy || estadoLectura !== 'listo' || !pendientes.length} aria-busy={busy ? 'true' : undefined}>{busy ? <><Spinner size={18} /><span>Sincronizando…</span></> : 'Sincronizar ahora'}</BaseButton>
+      {busy && <div className="sync-progress" role="status" aria-live="polite"><Spinner size={24} /><div><strong>Sincronizando cambios con Agro…</strong><span>Verificando cultivos, parcelas y avances guardados en este dispositivo.</span></div></div>}
     </BaseCard>
     <BaseCard className="sync-preferences">
       <h2>Preferencias</h2>
