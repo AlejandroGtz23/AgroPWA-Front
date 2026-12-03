@@ -34,7 +34,7 @@ La URL pública indicada para el proyecto es [https://gray-plant-0e406c80f.1.azu
 | P08 | Registrar actividad | `/app/cultivos/:cropId/actividad` | Formulario de ejemplo y navegación a fotografías |
 | P09 | Fotografías | `/app/actividades/:activityId/fotos` | Marcadores visuales; no usa cámara ni almacenamiento |
 | P10 | Sincronización | `/app/sincronizacion` | Indicadores y elementos pendientes estáticos |
-| P11 | Perfil | `/app/perfil` | Formulario de perfil de demostración; parcelas en línea con alta y edición |
+| P11 | Perfil | `/app/perfil` | Datos personales y seguridad. Las parcelas en línea con alta y edición viven en `/app/parcelas` |
 | P12 | No encontrada | `*` | Redirige al inicio mediante un enlace |
 
 ## Estructura relevante

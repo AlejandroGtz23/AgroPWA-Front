@@ -1,5 +1,7 @@
 # AgroPWA Frontend
 
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AlejandroGtz23_AgroPWA-Front)
+
 Repositorio del frontend para Agro, una PWA orientada al registro y seguimiento de cultivos. Registro e inicio de sesión están conectados a la API; el acceso a datos sin conexión sigue pendiente.
 
 ## Estado de producción
@@ -65,8 +67,19 @@ npm run dev
 
 ```bash
 npm run build
-node --test tests/autenticacion.test.js
+npm test
+npm run test:coverage
 ```
+
+`npm test` ejecuta la suite de lógica con `node:test`. `npm run test:coverage` genera `coverage/lcov.info` con `c8`, ejecuta las pruebas de componentes con Vitest + jsdom y genera `coverage-ui/lcov.info`.
+
+## Calidad con SonarCloud
+
+- Proyecto: `AlejandroGtz23_AgroPWA-Front`; organización: `alejandrogtz23`.
+- El workflow `.github/workflows/sonarcloud.yml` instala, compila, ejecuta la cobertura y analiza con SonarCloud en cada push a `main`, `develop`, `release` y ramas `Sprint*`, además de los pull requests.
+- La quality gate **AgroPWA 100** exige ratings A, cero bugs, vulnerabilidades y hotspots nuevos, 100 % de cobertura en código nuevo y duplicación nueva ≤ 3 %. La cobertura estricta aplica al código nuevo; el código heredado se mejora de forma incremental.
+- `SONAR_TOKEN` se configura como secreto del repositorio en GitHub y nunca se versiona.
+- El análisis automático de SonarCloud debe permanecer desactivado para evitar ejecuciones duplicadas con CI.
 
 ## Documentación del proyecto
 

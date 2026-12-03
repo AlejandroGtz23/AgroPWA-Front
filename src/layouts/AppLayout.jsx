@@ -5,14 +5,15 @@ import BottomNav from '../components/navigation/BottomNav'
 import ConnectionStatus from '../components/ui/ConnectionStatus'
 import BaseButton from '../components/ui/BaseButton'
 import Icon from '../components/ui/Icon'
+import InstallAppButton from '../components/pwa/InstallAppButton'
 import { obtenerSesion } from '../auth/sesion'
 import { sincronizarCola } from '../storage/syncService'
 
 function MenuMovil({ cerrar }) {
   const dialog = useRef(null)
-  function cerrarMenu() {
+  function cerrarMenu(devolverFoco = true) {
     dialog.current?.close()
-    cerrar()
+    cerrar(devolverFoco)
   }
   useEffect(() => {
     const previo = document.body.style.overflow
@@ -22,7 +23,7 @@ function MenuMovil({ cerrar }) {
     return () => { elemento.close(); document.body.style.overflow = previo }
   }, [])
   return <dialog className="mobile-menu" ref={dialog} aria-label="Menú de Agro" onCancel={(event) => { event.preventDefault(); cerrarMenu() }} onClick={(event) => { if (event.target === event.currentTarget) cerrarMenu() }}>
-    <Sidebar drawer onOcultar={cerrarMenu} onDestino={cerrarMenu} />
+    <Sidebar drawer onOcultar={cerrarMenu} onDestino={cerrarMenu} onAntesInstalar={() => cerrarMenu(false)} />
   </dialog>
 }
 
@@ -46,9 +47,9 @@ export default function AppLayout() {
     window.addEventListener('online', sync)
     return () => window.removeEventListener('online', sync)
   }, [])
-  function cerrar() {
+  function cerrar(devolverFoco = true) {
     setAbierto(false)
-    requestAnimationFrame(() => disparador.current?.focus())
+    if (devolverFoco) requestAnimationFrame(() => disparador.current?.focus())
   }
   function alternarNavegacion() {
     if (mobile) setAbierto(true)
@@ -74,6 +75,7 @@ export default function AppLayout() {
           <Icon name={mobile ? 'menu' : oculto ? 'panelOpen' : 'panelClose'} size={22} />
         </BaseButton>
         <span className="brand">AGRO</span>
+        {mobile && <InstallAppButton iconOnly className="app-header__install" />}
       </header>
       <main id="contenido" tabIndex={-1}><ConnectionStatus /><Outlet /></main>
     </div>
