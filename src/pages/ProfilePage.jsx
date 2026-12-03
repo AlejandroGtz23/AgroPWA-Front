@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import BaseCard from '../components/ui/BaseCard'
 import BaseButton from '../components/ui/BaseButton'
 import BaseField from '../components/ui/BaseField'
-import MisParcelas from '../components/parcelas/MisParcelas'
 import AlertMessage from '../components/ui/AlertMessage'
 import { actualizarContrasena, actualizarPerfil, obtenerPerfil } from '../api/perfil'
 import { actualizarIdentidadPerfil } from '../auth/sesion'
@@ -191,18 +190,15 @@ function Seguridad() {
 
 export default function ProfilePage() {
   const location = useLocation()
-  const navigate = useNavigate()
   const titulo = useRef(null)
   const query = new URLSearchParams(location.search).get('seccion')
-  const seccion = location.hash === '#parcelas' ? 'parcelas' : ['seguridad', 'parcelas'].includes(query) ? query : 'perfil'
-  useEffect(() => {
-    if (location.hash === '#parcelas') navigate('/app/perfil?seccion=parcelas', { replace: true })
-  }, [location.hash, navigate])
+  const seccion = query === 'seguridad' ? 'seguridad' : 'perfil'
   useEffect(() => { titulo.current?.focus() }, [seccion])
-  const nombre = seccion === 'perfil' ? 'Mi perfil' : seccion === 'seguridad' ? 'Seguridad' : 'Mis parcelas'
+  if (location.hash === '#parcelas' || query === 'parcelas') return <Navigate to="/app/parcelas" replace />
+  const nombre = seccion === 'perfil' ? 'Mi perfil' : 'Seguridad'
   return <div className="page-shell stack">
-    <div className="page-heading"><span className="eyebrow">MI CUENTA</span><h1 ref={titulo} tabIndex={-1}>{nombre}</h1><p>Administra tu información, seguridad y parcelas por separado.</p></div>
-    <nav className="account-nav" aria-label="Secciones de cuenta">{[['perfil', 'Mi perfil'], ['seguridad', 'Seguridad'], ['parcelas', 'Mis parcelas']].map(([key, label]) => <Link key={key} to={key === 'perfil' ? '/app/perfil' : `/app/perfil?seccion=${key}`} aria-current={seccion === key ? 'page' : undefined}>{label}</Link>)}</nav>
-    {seccion === 'perfil' ? <DatosPersonales /> : seccion === 'seguridad' ? <Seguridad /> : <MisParcelas />}
+    <div className="page-heading"><span className="eyebrow">MI CUENTA</span><h1 ref={titulo} tabIndex={-1}>{nombre}</h1><p>Administra tu información personal y la seguridad de tu cuenta.</p></div>
+    <nav className="account-nav" aria-label="Secciones de cuenta">{[['perfil', 'Mi perfil'], ['seguridad', 'Seguridad']].map(([key, label]) => <Link key={key} to={key === 'perfil' ? '/app/perfil' : `/app/perfil?seccion=${key}`} aria-current={seccion === key ? 'page' : undefined}>{label}</Link>)}</nav>
+    {seccion === 'perfil' ? <DatosPersonales /> : <Seguridad />}
   </div>
 }

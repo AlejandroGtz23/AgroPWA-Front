@@ -96,7 +96,7 @@ export async function verificarValidacionesAutenticadas(api) {
   assert.equal(await escrituras(), antes)
   // The navigation warning is intentional. Clear ephemeral synthetic secrets.
   for (const campo of ['actual', 'nueva', 'confirmar']) await escribir(`#contrasena-${campo}`, '')
-  await ir('/app/perfil?seccion=parcelas')
+  await ir('/app/parcelas')
   await evaluar("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Agregar parcela')).click()")
   await escribir('#parcela-nombre', 'Parcela 2')
   await escribir('#parcela-superficieHa', '1e2')
