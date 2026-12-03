@@ -68,7 +68,7 @@ export default function DashboardPage() {
     </>}
     <nav className="dashboard-shortcuts" aria-label="Accesos rápidos">
       <Link to="/app/cultivos"><span aria-hidden="true">▦</span>Mis cultivos</Link>
-      <Link to="/app/perfil#parcelas"><span aria-hidden="true">⌖</span>Mis parcelas</Link>
+      <Link to="/app/parcelas"><span aria-hidden="true">⌖</span>Mis parcelas</Link>
     </nav>
   </div>
 }
