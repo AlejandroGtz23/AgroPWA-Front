@@ -81,7 +81,6 @@ export default function SyncPage() {
       setTono('info')
       setMessage('Preferencias guardadas en Agro.')
     } catch (error) {
-      setSettings(settings)
       setTono('warning')
       setMessage(error.message || 'No se pudo guardar la preferencia.')
     } finally { setGuardandoPreferencias(false) }

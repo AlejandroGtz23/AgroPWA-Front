@@ -76,18 +76,24 @@ export async function solicitarAutenticada(path, options = {}) {
 export async function verificarSesionGuardada(options = {}) {
   if (!obtenerSesion()) return 'sin-sesion'
   if (navigator.onLine === false) return tieneAccesoOffline() ? 'offline' : 'no-disponible'
+  let estado = 'valida'
   try {
     await solicitarAutenticada('/api/auth/yo', options)
-    if (options.signal?.aborted) return 'no-disponible'
-    registrarValidacionOffline()
-    return obtenerSesion() ? 'valida' : 'sin-sesion'
+    // solicitarAutenticada ya comprobó que la sesión sigue siendo la misma cuenta
+    if (options.signal && options.signal.aborted) estado = 'no-disponible'
+    else registrarValidacionOffline()
   } catch (error) {
-    if (error.status === 401 || !obtenerSesion()) return 'sin-sesion'
-    if (error.status === 403) { bloquearAccesoOffline(); return 'prohibida' }
-    if (esFalloDisponibilidad(error)) {
-      registrarEstadoApi('no-disponible')
-      if (tieneAccesoOffline()) return 'offline'
-    }
-    return 'no-disponible'
+    estado = estadoTrasError(error)
   }
+  return estado
+}
+
+function estadoTrasError(error) {
+  if (error.status === 401 || !obtenerSesion()) return 'sin-sesion'
+  if (error.status === 403) { bloquearAccesoOffline(); return 'prohibida' }
+  if (esFalloDisponibilidad(error)) {
+    registrarEstadoApi('no-disponible')
+    if (tieneAccesoOffline()) return 'offline'
+  }
+  return 'no-disponible'
 }

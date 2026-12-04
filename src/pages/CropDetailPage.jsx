@@ -75,7 +75,7 @@ export default function CropDetailPage() {
       },
     }).then((data) => {
       if (controller.signal.aborted) return
-      if (!esIdServidor(cropId) && esIdServidor(data.cultivo.id)) { navigate(`/app/cultivos/${data.cultivo.id}`, { replace: true }); return }
+      if (!esIdServidor(cropId) && esIdServidor(data.cultivo.id)) { void navigate(`/app/cultivos/${data.cultivo.id}`, { replace: true }); return }
       setDetalle(data)
       setEstado('listo')
     }).catch((error) => {
@@ -142,7 +142,7 @@ export default function CropDetailPage() {
         }, { entityType: 'cultivo', operation: 'eliminar', idLocal, data: { id: esIdServidor(cultivo.id) ? Number(cultivo.id) : null } })
       }
       setConfirmarEliminacion(false)
-      navigate('/app/cultivos')
+      void navigate('/app/cultivos')
       } catch (error) { setErrorEliminar(error.message || 'No se pudo guardar la eliminación en el dispositivo.') }
       finally { setEliminando(false) }
     }} />}

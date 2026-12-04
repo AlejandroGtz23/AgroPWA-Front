@@ -18,6 +18,9 @@ export default function SessionAccess({ children }) {
     verificarSesionGuardada({ signal: controller.signal }).then((resultado) => {
       clearTimeout(timer)
       if (!controller.signal.aborted) setEstado(resultado)
+    }).catch(() => {
+      clearTimeout(timer)
+      if (!controller.signal.aborted) setEstado(tieneAccesoOffline() ? 'offline' : 'no-disponible')
     })
     return () => { clearTimeout(timer); controller.abort() }
   }, [intento])
