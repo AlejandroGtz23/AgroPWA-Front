@@ -43,7 +43,7 @@ export default function PasswordResetPage() {
       await restablecerContrasena(token, contrasena)
       setContrasena('')
       setConfirmacion('')
-      navigate('/login', { replace: true, state: { mensaje: 'Tu contraseña se actualizó. Inicia sesión con tu nueva contraseña.' } })
+      void navigate('/login', { replace: true, state: { mensaje: 'Tu contraseña se actualizó. Inicia sesión con tu nueva contraseña.' } })
     } catch (requestError) {
       const campos = Object.entries(requestError.errors || {})
       const conocidos = Object.fromEntries(campos.flatMap(([campo, valor]) => /^(contrasenaNueva|contrasena)$/i.test(campo) ? [['contrasena', Array.isArray(valor) ? valor[0] : valor]] : []))

@@ -86,7 +86,15 @@ function canonDecimal(texto) {
   const [mantisa, exponente = '0'] = texto.toLowerCase().split('e')
   const [parte, fraccion = ''] = mantisa.split('.')
   const digitos = `${parte}${fraccion}`.replace(/^0+/, '')
-  return `${digitos.replace(/0+$/, '')}:${Number(exponente) - fraccion.length + (digitos.match(/0+$/)?.[0].length || 0)}`
+  const ceros = cerosFinales(digitos)
+  return `${digitos.slice(0, digitos.length - ceros)}:${Number(exponente) - fraccion.length + ceros}`
+}
+
+// Cuenta los ceros al final sin expresión regular (S8786: evita backtracking)
+function cerosFinales(texto) {
+  let ceros = 0
+  while (ceros < texto.length && texto[texto.length - 1 - ceros] === '0') ceros++
+  return ceros
 }
 
 export function fechaReal(value) {

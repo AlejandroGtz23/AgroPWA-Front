@@ -122,7 +122,7 @@ export default function PhotosPage() {
     if (subiendo || seleccionActiva.current) return
     const pendientes = archivos.filter((item) => item.estado !== 'listo')
     if (!pendientes.length) {
-      navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeFotos: 'Fotografías guardadas correctamente.' } })
+      void navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeFotos: 'Fotografías guardadas correctamente.' } })
       return
     }
 
@@ -168,8 +168,8 @@ export default function PhotosPage() {
         <div className="row activity-photo__pickers">
           <BaseButton type="button" variant="secondary" disabled={validando || subiendo || bloqueadas || !online || estado !== 'listo'} onClick={() => cameraInput.current?.click()}>Tomar foto</BaseButton>
           <BaseButton type="button" variant="secondary" disabled={validando || subiendo || bloqueadas || !online || estado !== 'listo'} onClick={() => galleryInput.current?.click()}>Subir desde galería</BaseButton>
-          <input ref={cameraInput} className="visually-hidden" type="file" accept="image/jpeg,image/png" capture="environment" onChange={(event) => { agregarArchivos(event.target.files); event.target.value = '' }} />
-          <input ref={galleryInput} className="visually-hidden" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { agregarArchivos(event.target.files); event.target.value = '' }} />
+          <input ref={cameraInput} className="visually-hidden" type="file" accept="image/jpeg,image/png" capture="environment" onChange={(event) => { void agregarArchivos(event.target.files); event.target.value = '' }} />
+          <input ref={galleryInput} className="visually-hidden" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { void agregarArchivos(event.target.files); event.target.value = '' }} />
         </div>
         <p className="muted">{validando ? 'Comprobando imágenes…' : 'JPG o PNG · hasta 5 MiB por archivo · se comprimen antes de subirlas.'}</p>
         <div className="form-actions">

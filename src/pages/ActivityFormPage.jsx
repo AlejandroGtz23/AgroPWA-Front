@@ -225,13 +225,13 @@ export default function ActivityFormPage() {
             idLocalCultivo: record.idLocalCultivo,
           },
         })
-        navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: incierto ? 'Avance conservado en el dispositivo con resultado en Agro incierto. Revísalo en Sincronización; no crees otro registro.' : 'Avance guardado en este dispositivo; pendiente de sincronización.' } })
+        void navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: incierto ? 'Avance conservado en el dispositivo con resultado en Agro incierto. Revísalo en Sincronización; no crees otro registro.' : 'Avance guardado en este dispositivo; pendiente de sincronización.' } })
     }
     try {
       if (usarGuardadoLocal() || !esIdServidor(cropId)) { await guardarLocal(resultadoIncierto); return }
       await registrarAvance(cropId, payload)
       void cachearDetalleCultivo(obtenerSesion()?.usuario?.id, { cultivo, avances: [] }).catch(() => {})
-      navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: 'Avance guardado correctamente.' } })
+      void navigate(`/app/cultivos/${cropId}`, { replace: true, state: { mensajeActividad: 'Avance guardado correctamente.' } })
     } catch (error) {
       if (permiteLecturaLocal(error)) {
         try { await guardarLocal(!error.noEnviada); return } catch (localError) {

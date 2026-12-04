@@ -34,7 +34,7 @@ function conectarEventos() {
   })
 }
 
-if (typeof window !== 'undefined') conectarEventos()
+conectarEventos()
 
 export default function useInstallPrompt() {
   const [estadoInstalacion, setEstadoInstalacion] = useState(() => ({
