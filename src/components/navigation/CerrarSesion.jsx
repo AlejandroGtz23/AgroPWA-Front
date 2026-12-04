@@ -16,7 +16,7 @@ export default function CerrarSesion({ className = '', onDestino }) {
   async function salir() {
     setOcupado(true)
     const { confirmado } = await cerrarSesion()
-      navigate('/', { replace: true, state: confirmado ? null : { avisoSesion: 'Se cerró la sesión en este dispositivo, pero no se pudo confirmar el cierre en el servidor.' } })
+      void navigate('/', { replace: true, state: confirmado ? null : { avisoSesion: 'Se cerró la sesión en este dispositivo, pero no se pudo confirmar el cierre en el servidor.' } })
       onDestino?.()
   }
 

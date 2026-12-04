@@ -36,7 +36,7 @@ export async function comprimirFotografia(archivo) {
       altoCanvas = Math.max(1, Math.round(altoCanvas * 0.8))
     }
 
-    if (!comprimida?.size || comprimida.size > tamanoObjetivo) {
+    if (!comprimida.size || comprimida.size > tamanoObjetivo) {
       throw new Error('No se pudo comprimir la fotografía al tamaño requerido. Elige una imagen más pequeña.')
     }
 
