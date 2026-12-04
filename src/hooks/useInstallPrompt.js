@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 let eventoInstalacionPendiente = null
 let instalacionConcluida = false
@@ -42,7 +42,6 @@ export default function useInstallPrompt() {
     installed: instalacionConcluida || esAplicacionInstalada(),
   }))
   const [installed, setInstalled] = useState(() => esAplicacionInstalada())
-  const [showInstructions, setShowInstructions] = useState(false)
   const [feedback, setFeedback] = useState('')
   const iosSafari = esSafariEnIos()
 
@@ -58,27 +57,25 @@ export default function useInstallPrompt() {
     setInstalled(estadoInstalacion.installed || esAplicacionInstalada())
   }, [estadoInstalacion.installed])
 
-  async function install() {
-    if (iosSafari) {
-      setShowInstructions((visible) => !visible)
-      return
-    }
-    if (!estadoInstalacion.promptEvent) return
+  const clearFeedback = useCallback(() => setFeedback(''), [])
 
-    setFeedback('')
+  async function install() {
+    if (!estadoInstalacion.promptEvent) return 'unavailable'
+
+    clearFeedback()
     try {
       await estadoInstalacion.promptEvent.prompt()
       const choice = await estadoInstalacion.promptEvent.userChoice
       eventoInstalacionPendiente = null
       if (choice?.outcome === 'accepted') instalacionConcluida = true
       notificar()
-      if (choice?.outcome !== 'accepted') {
-        setFeedback('La instalación no se completó. Puedes seguir usando Agro y volver a instalarla desde las opciones de tu navegador.')
-      }
+      if (choice?.outcome !== 'accepted') setFeedback('La instalación no se completó. Puedes seguir usando Agro y volver a instalarla desde las opciones de tu navegador.')
+      return choice?.outcome === 'accepted' ? 'accepted' : 'dismissed'
     } catch {
       eventoInstalacionPendiente = null
       notificar()
       setFeedback('No se pudo abrir la ventana de instalación. Inténtalo desde las opciones de instalación del navegador.')
+      return 'error'
     }
   }
 
@@ -86,8 +83,8 @@ export default function useInstallPrompt() {
     installed,
     canInstall: Boolean(estadoInstalacion.promptEvent),
     iosSafari,
-    showInstructions,
     feedback,
+    clearFeedback,
     install,
   }
 }

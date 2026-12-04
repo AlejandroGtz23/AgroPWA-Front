@@ -20,3 +20,9 @@
 - En entorno de prueba: login válido/incorrecto, correo inválido, límite y bloqueo, recarga, Recordarme, renovación, vencimiento y rutas privadas.
 - Probar pestañas simultáneas y fallos de red sin exponer tokens o contraseñas en evidencias.
 - Confirmar que Azure incorpora la versión desplegada y permite el origen frontend por CORS.
+
+## Actualización posterior · 2026-12-01
+
+Las notas de los sprints anteriores son históricas: ya existe MVP offline por usuario y se incorporaron correcciones locales de restauración y persistencia. Inicio/login y rutas protegidas comparten comprobación, acceso local limitado y recuperación con timeout. Un fallo de red no amplía el plazo; `403` no concede caché y `401` definitivo requiere autenticación. El cierre con pendientes puede continuar conservándolos, sin cerrar otra cuenta iniciada durante una petición anterior. No se modificó Jira ni se acreditó despliegue. La validación E2E con API/cuenta de prueba y PWA/iPhone sigue pendiente; ver `docs/specs/CORRECCION-UX-OFFLINE-PERFIL-RESPONSIVE.md`, sección 11.
+
+La implementación posterior de `VALIDACIONES-TRANSVERSALES-FORMULARIOS.md` comparte reglas de identidad/correo/contraseña nueva entre formularios públicos y perfil, sin cambiar credenciales actuales, opcionales ni límites pendientes de contrato. Incluye reglas de dominio antes de persistir/sincronizar, archivos decodificados y errores accesibles. Build, 86/86 pruebas y regresión Chrome (170 mediciones más casos de validación a 390/1440 px e IndexedDB nativo) correctos; API real, decisiones de contrato y dispositivos/CI siguen pendientes. Ver sección 12 de esa spec; no se cambió Jira, rama ni despliegue.

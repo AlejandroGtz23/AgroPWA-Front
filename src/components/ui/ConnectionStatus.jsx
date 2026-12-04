@@ -1,35 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
-import { comprobarSalud } from '../../api/cliente'
-import AlertMessage from './AlertMessage'
-import useOnlineStatus from '../../hooks/useOnlineStatus'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import useConnectivity from '../../hooks/useConnectivity'
+import { useSessionAccess } from '../../auth/SessionAccess'
+import { obtenerSesion } from '../../auth/sesion'
+import { contarRegistrosEnCola } from '../../storage/agroDb'
 
 export default function ConnectionStatus() {
-  const isOnline = useOnlineStatus()
-  const [apiUnavailable, setApiUnavailable] = useState(false)
-  const alreadyChecked = useRef(false)
-
+  const { online, api } = useConnectivity()
+  const { estado } = useSessionAccess()
+  const [pendientes, setPendientes] = useState(null)
+  const [error, setError] = useState(false)
   useEffect(() => {
-    if (!isOnline) return undefined
-    let active = true
-    const renovar = alreadyChecked.current
-    alreadyChecked.current = true
-    comprobarSalud({ renovar }).then((result) => {
-      if (active) setApiUnavailable(result?.estado !== 'OK')
-    }).catch(() => {
-      if (active) setApiUnavailable(true)
-    })
-    return () => { active = false }
-  }, [isOnline])
-
-  if (isOnline && !apiUnavailable) return null
-
-  return (
-    <div className="connection-status">
-      <AlertMessage title={isOnline ? 'Servidor no disponible' : 'Sin conexión'} tone="warning">
-        {isOnline
-          ? 'Agro todavía está iniciando o no respondió. Mantén la app abierta y vuelve a intentar la acción en unos segundos.'
-          : 'Perdiste la conexión a Internet. Puedes seguir consultando la app, pero guardar o actualizar información requiere volver a conectarte.'}
-      </AlertMessage>
-    </div>
-  )
+    let activo = true
+    const cargar = () => {
+      const id = obtenerSesion()?.usuario?.id
+      if (!id) return
+      contarRegistrosEnCola(id).then((total) => { if (activo) { setPendientes(total); setError(false) } }).catch(() => { if (activo) setError(true) })
+    }
+    cargar()
+    window.addEventListener('agro-datos', cargar)
+    window.addEventListener('agro-sync', cargar)
+    return () => { activo = false; window.removeEventListener('agro-datos', cargar); window.removeEventListener('agro-sync', cargar) }
+  }, [])
+  const local = estado === 'offline' || !online || api === 'no-disponible'
+  const titulo = !online ? 'Sin conexión' : api === 'no-disponible' ? 'Agro no disponible · usando datos del dispositivo' : estado === 'offline' ? 'Acceso local limitado' : 'Conexión con Agro verificada'
+  return <details className="connection-status">
+    <summary>{titulo}{pendientes !== null ? ` · ${pendientes} pendientes` : ''}{error ? ' · No se pudo leer la cola' : ''}</summary>
+    <p>{local ? 'El servidor no ha validado esta sesión local durante la desconexión. Solo se muestran las copias disponibles de esta cuenta; pueden ser parciales.' : 'La conexión y la cola son estados distintos: solo un resultado confirmado sincroniza un cambio.'}</p>
+    <p>Acceso local hasta: {new Date(obtenerSesion()?.accesoOfflineHasta).toLocaleString('es-MX')}.</p>
+    <Link to="/app/sincronizacion">Ver pendientes y detalles</Link>
+  </details>
 }
