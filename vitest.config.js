@@ -8,13 +8,11 @@ export default defineConfig({
     include: ['tests/ui/**/*.test.jsx'],
     setupFiles: ['tests/ui/setup.js'],
     restoreMocks: true,
-  },
-  coverage: {
-    provider: 'v8',
-    all: true,
-    include: ['src/**/*.{js,jsx}'],
-    exclude: ['src/main.jsx', 'src/pwa/registerPwa.js', 'src/**/*.css'],
-    reporter: ['lcov', 'text'],
-    reportsDirectory: 'coverage-ui',
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}'],
+      reporter: ['lcov', 'text'],
+      reportsDirectory: 'coverage-ui',
+    },
   },
 })
