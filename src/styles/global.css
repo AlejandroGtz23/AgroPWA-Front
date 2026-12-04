@@ -207,7 +207,6 @@ button.crop-filter { cursor: pointer; }
   .hero { padding: var(--space-8) var(--space-4); }
   .hero__content { grid-template-columns: 1fr; }
   .public-nav { padding-inline: var(--space-4); }
-  .public-nav__links a:not(:last-child) { display: none; }
   .auth-page { grid-template-columns: 1fr; }
   .auth-page__aside { display: none; }
   .auth-page__form { padding: var(--space-4); }
@@ -539,7 +538,6 @@ body { line-height: 1.5; }
   html { scroll-behavior: auto; }
   .public-nav { height: 4.25rem; }
   .public-nav__links > a:not(:last-child) { display: inline-flex; font-size: var(--font-size-xs); }
-  .public-nav__links { gap: var(--space-3); }
   .hero--immersive { min-height: calc(100svh - 4.25rem); padding: 3.5rem var(--space-5); }
   .hero--immersive::before { background: linear-gradient(0deg, rgb(13 39 29 / 92%) 0%, rgb(13 39 29 / 76%) 45%, rgb(13 39 29 / 22%) 100%); }
   .hero--immersive .hero__content { align-self: end; }
@@ -591,4 +589,69 @@ body { line-height: 1.5; }
 @media (max-width: 360px) {
   .register-fields { grid-template-columns: 1fr; }
   .register-field--wide, .register-terms { grid-column: auto; }
+}
+/* ===== Barra superior de la página principal ===== */
+/* Transparente sobre la imagen: un degradado del mismo tono que la sombra de la foto */
+.public-nav {
+  background: linear-gradient(180deg, rgb(13 39 29 / 72%) 0%, rgb(13 39 29 / 38%) 60%, rgb(13 39 29 / 0%) 100%);
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
+  transition: background 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+/* Al bajar (o si hay un aviso arriba) se vuelve sólida con desenfoque */
+.public-nav--solida {
+  background: rgb(13 39 29 / 84%);
+  border-bottom-color: rgb(233 199 103 / 25%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+/* La imagen sube por detrás de la barra */
+main > .hero--immersive:first-child {
+  margin-top: -4.75rem;
+  min-height: 100svh;
+  padding-top: calc(4.75rem + clamp(3rem, 8vw, 7rem));
+}
+@media (max-width: 800px) {
+  main > .hero--immersive:first-child { margin-top: -4.25rem; padding-top: calc(4.25rem + 3.5rem); }
+}
+.public-nav .brand { color: #fff; }
+.public-nav .brand__mark { box-shadow: 0 0 0 2px rgb(255 255 255 / 25%); }
+
+.public-nav__cuenta { display: flex; align-items: center; gap: var(--space-4); }
+.public-nav__login { color: rgb(255 255 255 / 85%); font-size: var(--font-size-sm); font-weight: 600; transition: color 160ms ease; }
+.public-nav__login:hover { color: #e9c767; }
+.public-nav__registro {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.6rem 1.1rem;
+  border-radius: 0.75rem; color: #183a30; background: #e9c767; font-weight: 700;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 20%); transition: background 160ms ease;
+}
+.public-nav__registro:hover { background: #f1d782; }
+
+.public-nav .install-app .base-button {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2.75rem;
+  color: #fff; background: rgb(255 255 255 / 8%); border-color: rgb(255 255 255 / 45%);
+}
+.public-nav .install-app .base-button:hover { background: rgb(255 255 255 / 16%); }
+
+.menu-cuenta { position: relative; display: none; }
+.menu-cuenta__boton {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  color: #fff; background: rgb(255 255 255 / 10%); border: 1px solid rgb(255 255 255 / 45%); cursor: pointer;
+}
+.menu-cuenta__boton[aria-expanded="true"] { color: #183a30; background: #e9c767; border-color: #e9c767; }
+.menu-cuenta__panel {
+  position: absolute; z-index: 30; top: calc(100% + var(--space-2)); right: 0; width: 13rem;
+  display: grid; gap: var(--space-1); padding: var(--space-2);
+  border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-floating);
+}
+.menu-cuenta__panel a { display: block; padding: 0.7rem var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); font-weight: 600; }
+.menu-cuenta__panel a:hover { background: var(--color-primary-100); }
+.menu-cuenta__panel .menu-cuenta__principal { color: #183a30; background: #e9c767; text-align: center; }
+.menu-cuenta__panel .menu-cuenta__principal:hover { background: #f1d782; }
+
+/* Teléfono: Iniciar sesión y Crear cuenta pasan al menú del ícono */
+@media (max-width: 639px) {
+  .public-nav__cuenta { display: none; }
+  .menu-cuenta { display: block; }
 }
