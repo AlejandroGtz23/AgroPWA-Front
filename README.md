@@ -76,7 +76,7 @@ npm run test:coverage
 ## Calidad con SonarCloud
 
 - Proyecto: `AlejandroGtz23_AgroPWA-Front`; organización: `alejandrogtz23`.
-- El workflow `.github/workflows/sonarcloud.yml` instala, compila y ejecuta pruebas con cobertura en pushes a `main`, `develop`, `release` y ramas `Sprint*`, además de pull requests. Por el plan Free, el escaneo SonarCloud se ejecuta solo en pushes a `main` y PR dirigidos a `main`; en otros eventos se omite, por lo que un job verde no acredita análisis SonarCloud. Los PR desde forks no disponen normalmente del secreto `SONAR_TOKEN` y requieren un tratamiento seguro por separado.
+- El workflow `.github/workflows/sonarcloud.yml` instala, compila y ejecuta pruebas con cobertura en pushes a `main`, `develop`, `release` y ramas `Sprint*`, además de pull requests. Por el plan Free, el escaneo SonarCloud se ejecuta solo en pushes a `develop` y PR dirigidos a `develop`, la rama principal configurada en SonarCloud; en otros eventos se omite, por lo que un job verde no acredita análisis SonarCloud. Los PR desde forks no disponen normalmente del secreto `SONAR_TOKEN` y requieren un tratamiento seguro por separado.
 - La quality gate asignada es **Sonar way**: exige cobertura de código nuevo ≥ 80 %, duplicación nueva ≤ 3 %, ratings A y revisión del 100 % de los hotspots nuevos. Revisar todos los hotspots no significa que no existan. El umbral inicial del 100 % se descartó por las restricciones del plan de SonarCloud.
 - `SONAR_TOKEN` se configura como secreto del repositorio en GitHub y nunca se versiona.
 - El análisis automático de SonarCloud debe permanecer desactivado para evitar ejecuciones duplicadas con CI.

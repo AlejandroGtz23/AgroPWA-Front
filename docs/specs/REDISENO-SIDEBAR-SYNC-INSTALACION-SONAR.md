@@ -267,7 +267,7 @@ Para que SonarCloud reciba cobertura hace falta generar `coverage/lcov.info`.
 
 - Añadir `.github/workflows/sonarcloud.yml`, sin modificar ni duplicar el workflow de Azure Static Web Apps.
 - Disparadores: `push` a `main`, `develop`, `release` y ramas `Sprint*`; `pull_request` para PRs.
-- Por las restricciones del plan Free, build y pruebas se ejecutan en todos esos eventos, pero el escaneo solo en pushes a `main` y PR cuyo destino sea `main`. En los demás eventos se omite y un job exitoso no implica una gate SonarCloud aprobada. Los PR de forks no reciben normalmente `SONAR_TOKEN`; requieren una solución segura específica.
+- Por las restricciones del plan Free, build y pruebas se ejecutan en todos esos eventos, pero el escaneo solo en pushes a `develop` y PR cuyo destino sea `develop`, la rama principal configurada en SonarCloud. En los demás eventos se omite y un job exitoso no implica una gate SonarCloud aprobada. Los PR de forks no reciben normalmente `SONAR_TOKEN`; requieren una solución segura específica.
 - Pasos:
   1. `actions/checkout` con `fetch-depth: 0`.
   2. `actions/setup-node` con Node 20.x y caché de npm.
@@ -530,7 +530,7 @@ jobs:
       - run: npm run build
       - run: npm run test:coverage
       - name: SonarCloud scan
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/develop') || (github.event_name == 'pull_request' && github.base_ref == 'develop')
         uses: SonarSource/sonarqube-scan-action@v7
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
