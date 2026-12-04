@@ -55,7 +55,7 @@ export default function RegisterPage() {
         setMessage('La cuenta se creó, pero no fue posible guardar la sesión. Inicia sesión para continuar.')
         return
       }
-      navigate('/app', { replace: true })
+      void navigate('/app', { replace: true })
     } catch (error) {
       if (error.status === 409) feedback.mostrarErrores({ correo: 'Este correo ya está registrado.' })
       else if (error.status === 400 && Object.keys(error.errors || {}).length) {

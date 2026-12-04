@@ -19,8 +19,9 @@ export default function useFormValidation(values, validar, setErrors) {
       objetivo?.focus()
     })
   }
-  function mostrar(errores, campo) {
-    if (campo) setErrors((actual) => enviado.current ? soloErrores(errores) : { ...actual, ...Object.fromEntries([...tocados.current].map((name) => [name, errores[name] || undefined])) })
+  // Solo se llama desde onBlur/onChange, siempre con un campo con nombre
+  function mostrar(errores) {
+    setErrors((actual) => enviado.current ? soloErrores(errores) : { ...actual, ...Object.fromEntries([...tocados.current].map((name) => [name, errores[name] || undefined])) })
     if (enviado.current) setResumen(describir(errores))
   }
   return {
@@ -36,12 +37,12 @@ export default function useFormValidation(values, validar, setErrors) {
         const campo = event.target.name
         if (!campo) return
         tocados.current.add(campo)
-        mostrar(validar(values), campo)
+        mostrar(validar(values))
       },
       onChange(event) {
         const { name, value, type, checked } = event.target
         if (!name || (!tocados.current.has(name) && !enviado.current)) return
-        mostrar(validar({ ...values, [name]: type === 'checkbox' ? checked : value }), name)
+        mostrar(validar({ ...values, [name]: type === 'checkbox' ? checked : value }))
       },
       onSubmitCapture(event) {
         formulario.current = event.currentTarget

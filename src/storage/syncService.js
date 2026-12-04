@@ -163,7 +163,8 @@ async function enviarLotes(userId, settings, automatico) {
       await Promise.all(sending.map((item) => actualizarOperacionUsuario(userId, item.id, {
         status: error.noEnviada ? 'pendiente' : [400, 401, 403, 409].includes(error.status) ? 'error' : 'incierto',
         attempts: error.noEnviada ? item.attempts - 1 : item.attempts,
-        mensajeError: error.message || 'Resultado no confirmado. Consulta antes de repetir.',
+        // Los errores de envío (ApiError o de cuenta) siempre traen mensaje
+        mensajeError: error.message,
       })))
       throw error
     }
