@@ -127,7 +127,7 @@ export function guardarCambioOffline(userId, storeName, record, operation) {
     }
     const anterior = anteriores.find((item) => item.operation === 'crear') || anteriores[0]
     if (anterior?.operation === 'crear' && operation.operation === 'eliminar') {
-      const avances = (datos[STORE_NAMES.userActivities] || []).filter((item) => String(item.cultivoId) === String(record.id))
+      const avances = datos[STORE_NAMES.userActivities].filter((item) => String(item.cultivoId) === String(record.id))
       const ids = new Set(avances.map((item) => item.localId))
       datos[STORE_NAMES.userSyncQueue].filter((item) => item.idLocal === idLocal || (item.entityType === 'avance' && ids.has(item.idLocal))).forEach((item) => tx.delete(STORE_NAMES.userSyncQueue, item.id))
       avances.forEach((item) => tx.delete(STORE_NAMES.userActivities, item.id))

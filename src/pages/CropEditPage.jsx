@@ -104,7 +104,7 @@ export default function CropEditPage() {
     ]).then(([detalle, listaTipos, listaParcelas]) => {
       if (controller.signal.aborted) return
       const actual = detalle.cultivo
-      if (!esIdServidor(cropId) && esIdServidor(actual.id)) { navigate(`/app/cultivos/${actual.id}/editar`, { replace: true }); return }
+      if (!esIdServidor(cropId) && esIdServidor(actual.id)) { void navigate(`/app/cultivos/${actual.id}/editar`, { replace: true }); return }
       setCultivo(actual)
       setTipos(listaTipos)
       setParcelas(listaParcelas)
@@ -131,7 +131,7 @@ export default function CropEditPage() {
 
   function cancelar() {
     if (dirty && !window.confirm('Tienes cambios sin guardar. ¿Quieres descartarlos?')) return
-    navigate(`/app/cultivos/${cropId}`)
+    void navigate(`/app/cultivos/${cropId}`)
   }
 
   async function subirPortada(cultivoActualizado) {

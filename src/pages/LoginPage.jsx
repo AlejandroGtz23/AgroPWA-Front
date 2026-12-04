@@ -50,7 +50,7 @@ export default function LoginPage() {
     try {
       const sesion = await iniciarSesion({ correo: correo.trim(), contrasena, recordarme })
       guardarSesion(sesion, recordarme)
-      navigate('/app', { replace: true })
+      void navigate('/app', { replace: true })
     } catch (error) {
       setMensaje(error.status === 401 ? 'Correo o contraseña incorrectos.' : error.status === 429 ? (error.message || 'Demasiados intentos. Intenta más tarde.') : (error.message || 'No fue posible iniciar sesión.'))
     } finally { setEnviando(false) }

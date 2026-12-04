@@ -1,9 +1,20 @@
 import { registrarEstadoApi } from './conectividad.js'
 
-const env = import.meta.env || {}
-const apiUrl = env.VITE_API_URL || (env.PROD
-  ? 'https://agropwa-api-cfcfcdbhdddqh7a7.centralus-01.azurewebsites.net'
-  : 'https://localhost:7095')
+// URL de la API según las variables de Vite (se exporta para probar cada caso)
+export function resolverApiUrl(env) {
+  const url = env.VITE_API_URL || (env.PROD
+    ? 'https://agropwa-api-cfcfcdbhdddqh7a7.centralus-01.azurewebsites.net'
+    : 'https://localhost:7095')
+  return sinBarrasFinales(url)
+}
+const apiBase = resolverApiUrl(import.meta.env || {})
+
+// Quita las «/» del final sin expresión regular (S8786: evita backtracking)
+export function sinBarrasFinales(texto) {
+  let fin = texto.length
+  while (fin > 0 && texto[fin - 1] === '/') fin--
+  return texto.slice(0, fin)
+}
 
 let comprobacionSaludEnCurso = null
 let ultimaComprobacionSalud = null
@@ -36,6 +47,7 @@ export async function solicitarApi(path, options = {}) {
   options.signal?.addEventListener('abort', cancelar, { once: true })
   if (options.signal?.aborted) controller.abort()
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 20000)
+  let data
   try {
     const headers = { Accept: 'application/json', ...options.headers }
     if (options.body instanceof FormData) {
@@ -43,18 +55,17 @@ export async function solicitarApi(path, options = {}) {
     } else if (options.body && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
       headers['Content-Type'] = 'application/json'
     }
-    response = await fetch(`${apiUrl.replace(/\/+$/, '')}${path}`, {
+    response = await fetch(`${apiBase}${path}`, {
       ...options,
       headers,
       signal: controller.signal,
     })
-    const data = response.status === 204 ? null : await response.json().catch(() => null)
+    data = response.status === 204 ? null : await response.json().catch(() => null)
     if (controller.signal.aborted) throw new Error('Solicitud interrumpida')
     registrarEstadoApi([502, 503, 504].includes(response.status) ? 'no-disponible' : 'disponible')
     if (!response.ok) {
       throw new ApiError(data?.title || mensajeHttp(response.status), response.status, data?.errores || {})
     }
-    return data
   } catch (error) {
     if (error instanceof ApiError) throw error
     const fallo = new ApiError('No pudimos confirmar la respuesta de Agro. Si enviaste cambios, consulta el resultado antes de repetirlos.', 0)
@@ -65,6 +76,7 @@ export async function solicitarApi(path, options = {}) {
     clearTimeout(timeout)
     options.signal?.removeEventListener('abort', cancelar)
   }
+  return data
 }
 
 export function registrarUsuario(datos) {
