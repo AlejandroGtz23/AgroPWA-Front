@@ -1,6 +1,11 @@
 # AgroPWA Frontend
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=AlejandroGtz23_AgroPWA-Front)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=coverage)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
+[![Duplicated Lines (%)](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=bugs)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
+[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=code_smells)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
+[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=AlejandroGtz23_AgroPWA-Front&metric=vulnerabilities)](https://sonarcloud.io/summary/overall?id=AlejandroGtz23_AgroPWA-Front)
 
 Repositorio del frontend para Agro, una PWA orientada al registro y seguimiento de cultivos. Registro e inicio de sesión están conectados a la API; el acceso a datos sin conexión sigue pendiente.
 
@@ -80,6 +85,7 @@ npm run test:coverage
 - La quality gate asignada es **Sonar way**: exige cobertura de código nuevo ≥ 80 %, duplicación nueva ≤ 3 %, ratings A y revisión del 100 % de los hotspots nuevos. Revisar todos los hotspots no significa que no existan. El umbral inicial del 100 % se descartó por las restricciones del plan de SonarCloud.
 - `SONAR_TOKEN` se configura como secreto del repositorio en GitHub y nunca se versiona.
 - El análisis automático de SonarCloud debe permanecer desactivado para evitar ejecuciones duplicadas con CI.
+- Cobertura: `npm run test:coverage` genera dos reportes. c8 mide los `.js` de lógica (`coverage/lcov.info`) y Vitest los `.jsx` y `src/hooks` (`coverage-ui/lcov.info`); cada archivo aparece en un solo reporte para que SonarCloud no mezcle dos numeraciones de ramas. Los `.jsx` (UI) quedan fuera de la métrica de cobertura (`sonar.coverage.exclusions`).
 
 ## Documentación del proyecto
 
